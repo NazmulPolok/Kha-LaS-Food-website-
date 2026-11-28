@@ -31,13 +31,6 @@
   FH.crowd = {
     open(prefill) {
       const user = FH.auth.getUser();
-      if (!user || !FH.auth.getToken()) {
-        FH.auth.openAuthModal(
-          () => FH.crowd.open(prefill),
-          'Sign in with your email to add a newly discovered food cart to the community map.'
-        );
-        return;
-      }
 
       const cfg = window.FH_CONFIG || {};
       const defaultCenter = Array.isArray(cfg.DEFAULT_CENTER) ? cfg.DEFAULT_CENTER : [90.395, 23.775];
@@ -63,6 +56,19 @@
           </div>
 
           <form id="crowd-form" class="space-y-4">
+            <div>
+              <label for="crowd-email" class="block text-xs font-semibold text-slate-300 mb-1">
+                Your Email <span class="text-brand">*</span>
+                <span class="text-[10px] text-emerald-400 font-normal ml-1">(No account needed)</span>
+              </label>
+              <input id="crowd-email" type="email" required placeholder="your.name@example.com" value="${user ? escapeHtml(user.email) : ''}"
+                class="w-full px-3 py-2 border border-[#1b3d6a] bg-[#0c233f] text-white rounded-xl text-sm focus:border-brand focus:outline-none">
+              <p class="text-[11px] text-emerald-400 mt-1 flex items-center gap-1">
+                <i class="fa-solid fa-circle-check text-xs"></i>
+                <span>No account or password needed — just provide your email ID to add this cart.</span>
+              </p>
+            </div>
+
             <div>
               <label for="crowd-name" class="block text-xs font-semibold text-slate-300 mb-1">Cart name <span class="text-brand">*</span></label>
               <input id="crowd-name" type="text" required maxlength="80" placeholder="e.g. Karim's Night Fuchka Cart"
@@ -176,7 +182,7 @@
 
             <div class="bg-sky-950/40 border border-sky-500/30 rounded-xl p-3 text-[11px] text-sky-200 flex items-start gap-2">
               <i class="fa-solid fa-circle-info text-sky-400 mt-0.5"></i>
-              <div>Added as <b>${escapeHtml(user.email)}</b>. The cart creator (vendor) can later toggle its live Open / Closed status and download a QR code.</div>
+              <div>${user ? `Publishing as <b>${escapeHtml(user.email)}</b>.` : 'No account or registration needed! Just your email to publish the cart.'} The creator can later toggle live Open/Closed status.</div>
             </div>
 
             <button id="crowd-submit" type="submit" class="w-full bg-brand hover:bg-brand-hover text-white font-semibold py-3 rounded-xl text-sm transition shadow-lg shadow-brand/25 flex items-center justify-center gap-2">
@@ -264,6 +270,8 @@
         event.preventDefault();
 
         const name = document.getElementById('crowd-name').value.trim();
+        const emailInput = document.getElementById('crowd-email');
+        const creatorEmail = (user && user.email) || (emailInput ? emailInput.value.trim() : '');
         const cartType = document.getElementById('crowd-type').value;
         const phone = document.getElementById('crowd-phone').value.trim();
         const address = document.getElementById('crowd-address').value.trim();
@@ -273,6 +281,7 @@
         const submit = document.getElementById('crowd-submit');
 
         if (!name) return FH.toast('Please enter the cart name.');
+        if (!creatorEmail || !/\S+@\S+\.\S+/.test(creatorEmail)) return FH.toast('Please enter a valid email address.');
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return FH.toast('Please set the cart location on the map.');
 
         const spot = {
@@ -292,12 +301,12 @@
           hasBooking: false,
           status: 'open',
           statusUpdatedAt: Date.now(),
-          statusUpdatedBy: user.email,
+          statusUpdatedBy: creatorEmail,
           phone,
           address,
           about: notes || `${name} — a ${cartType} cart discovered by the খাLaS community.`,
-          creator: user.email,
-          confirmations: [user.email],
+          creator: creatorEmail,
+          confirmations: [creatorEmail],
           photos: [],
           createdAt: Date.now(),
           foodpanda: 'https://www.foodpanda.com.bd/',

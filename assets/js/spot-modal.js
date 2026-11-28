@@ -58,12 +58,11 @@
   FH.spotModal = {
     open(spotOrCoords) {
       const user = FH.auth.getUser();
-      if (!user || !FH.auth.getToken()) {
-        FH.auth.openAuthModal(() => FH.spotModal.open(spotOrCoords), "Please sign in with your email to add or edit food spots.");
+      const isEdit = Boolean(spotOrCoords && spotOrCoords.id);
+      if (isEdit && (!user || !FH.auth.getToken())) {
+        FH.auth.openAuthModal(() => FH.spotModal.open(spotOrCoords), "Please sign in with your email to edit food spots.");
         return;
       }
-
-      const isEdit = Boolean(spotOrCoords && spotOrCoords.id);
       const editSpot = isEdit ? spotOrCoords : null;
 
       const m = $('#modal');
@@ -89,13 +88,26 @@
                 <span>${isEdit ? (isBn ? 'ফুড স্পট এডিট করুন' : 'Edit Food Spot') : (isBn ? 'নতুন ফুড স্পট যুক্ত করুন' : 'Add New Food Spot')}</span>
               </h2>
               <p class="text-xs text-slate-400">
-                ${isEdit ? (isBn ? `এডিট করছেন: <b class="text-white">${FH.esc(editSpot.name)}</b>` : `Editing: <b class="text-white">${FH.esc(editSpot.name)}</b>`) : (isBn ? `স্পট ক্রিয়েটর: <span class="font-medium text-brand">${FH.esc(user.email)}</span>` : `Spot Creator: <span class="font-medium text-brand">${FH.esc(user.email)}</span>`)}
+                ${isEdit ? (isBn ? `এডিট করছেন: <b class="text-white">${FH.esc(editSpot.name)}</b>` : `Editing: <b class="text-white">${FH.esc(editSpot.name)}</b>`) : (user ? (isBn ? `স্পট ক্রিয়েটর: <span class="font-medium text-brand">${FH.esc(user.email)}</span>` : `Spot Creator: <span class="font-medium text-brand">${FH.esc(user.email)}</span>`) : (isBn ? 'নতুন স্পট যোগ করুন (কোনো অ্যাকাউন্ট খোলা লাগবে না, শুধু ইমেইল)' : 'Add New Spot (No account needed, just email)'))}
               </p>
             </div>
             <button id="add-spot-close" type="button" aria-label="Close" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
           </div>
 
           <form id="add-spot-form" class="space-y-4">
+            ${isEdit ? '' : `
+            <div>
+              <label for="new-spot-email" class="block text-xs font-semibold text-slate-300 mb-1">
+                ${isBn ? 'আপনার ইমেইল' : 'Your Email'} <span class="text-brand">*</span>
+                <span class="text-[10px] text-emerald-400 font-normal ml-1">(${isBn ? 'কোনো অ্যাকাউন্ট খোলা লাগবে না' : 'No account needed'})</span>
+              </label>
+              <input id="new-spot-email" type="email" required value="${user ? FH.esc(user.email) : ''}" placeholder="${isBn ? 'আপনার ইমেইল দিন (যেমন: name@example.com)' : 'Enter your email (e.g. name@example.com)'}" class="w-full px-3 py-2 border border-[#1b3d6a] bg-[#0c233f] text-white rounded-xl text-sm focus:border-brand focus:outline-none">
+              <p class="text-[11px] text-emerald-400 mt-1 flex items-center gap-1">
+                <i class="fa-solid fa-circle-check text-xs"></i>
+                <span>${isBn ? 'স্পট যোগ করতে কোনো অ্যাকাউন্ট বা পাসওয়ার্ড লাগবে না, শুধু আপনার ইমেইল আইডি দিলেই হবে।' : 'No account or password needed to add a spot, just your email ID.'}</span>
+              </p>
+            </div>
+            `}
             <div>
               <label for="new-spot-name" class="block text-xs font-semibold text-slate-300 mb-1">${isBn ? 'স্পট / রেস্টুরেন্টের নাম' : 'Spot / Restaurant Name'} <span class="text-brand">*</span></label>
               <input id="new-spot-name" required value="${isEdit ? FH.esc(editSpot.name) : ''}" placeholder="${isBn ? 'যেমন: সুলতান\'স ডাইন, চিলক্স বনানী' : 'e.g. Sultan\'s Dine, Chillox Banani'}" class="w-full px-3 py-2 border border-[#1b3d6a] bg-[#0c233f] text-white rounded-xl text-sm focus:border-brand focus:outline-none">
@@ -617,6 +629,15 @@
         if (isNaN(lat) || isNaN(lng)) return FH.toast('Please place the pin on the map to set valid coordinates.');
         if (!selectedFoods.size) return FH.toast('Select at least one food category.');
 
+        let creatorEmail = user ? user.email : '';
+        if (!isEdit && !creatorEmail) {
+          const emailInput = $('#new-spot-email');
+          creatorEmail = emailInput ? emailInput.value.trim() : '';
+          if (!creatorEmail || !/\S+@\S+\.\S+/.test(creatorEmail)) {
+            return FH.toast(isBn ? 'অনুগ্রহ করে একটি সঠিক ইমেইল দিন।' : 'Please enter a valid email address.');
+          }
+        }
+
         // Photo validation (3 to 5 pictures)
         if (spotPhotos.length < 3) {
           return FH.toast(`Please add at least 3 photos (currently ${spotPhotos.length}/3) so users can clearly see the spot.`);
@@ -661,8 +682,8 @@
             status: 'open',
             phone,
             about,
-            creator: user.email,
-            confirmations: [user.email], // Creator is the first ground confirmation (1/25)
+            creator: creatorEmail,
+            confirmations: [creatorEmail], // Creator is the first ground confirmation (1/25)
             photos: [...spotPhotos],
             createdAt: Date.now(),
             foodpanda: 'https://www.foodpanda.com.bd/',

@@ -5,8 +5,8 @@
    Mapbox tiles/styles and API requests always go to the network
    (live data must not be cached as if it were static).
    ============================================================ */
-const SHELL_CACHE = 'khalas-shell-v20';
-const RUNTIME_CACHE = 'khalas-runtime-v20';
+const SHELL_CACHE = 'khalas-shell-v25';
+const RUNTIME_CACHE = 'khalas-runtime-v25';
 
 const SHELL_FILES = [
   './',

@@ -61,7 +61,8 @@
       review_count: Number(spot.reviews) || 0,
       hygiene_rating: spot.hygiene == null ? null : Number(spot.hygiene),
       delivery: spot.delivery || 'none',
-      has_booking: Boolean(spot.hasBooking)
+      has_booking: Boolean(spot.hasBooking),
+      creator_email: spot.creator || ''
     };
   }
 
@@ -136,6 +137,20 @@
 
     async authenticate(mode, email, password, name) {
       return request(`/auth/${mode}`, { method: 'POST', body: JSON.stringify({ email, password, name: name || '' }) });
+    },
+
+    async sendOTP(email, name = '', purpose = 'signup') {
+      return request('/auth/send-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email, name: name || '', purpose })
+      });
+    },
+
+    async verifyOTP(email, otp, password, name = '') {
+      return request('/auth/verify-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email, otp: String(otp).trim(), password, name: name || '' })
+      });
     },
 
     async saveCart(spot) {

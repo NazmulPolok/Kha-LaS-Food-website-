@@ -28,10 +28,7 @@
     actionHandled = true;
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* file:// */ }
     if (FH.crowd) {
-      FH.auth.requireAuth(
-        () => FH.crowd.open(),
-        'Sign in with your email to add a newly discovered food cart.'
-      );
+      FH.crowd.open();
     }
   }
 
@@ -475,7 +472,7 @@
       if (b) FH.store.select(b.dataset.id);
     };
     $('#btn-add-spot').onclick = () => {
-      FH.auth.requireAuth(() => FH.spotModal.open(), "Please sign in with your email to add a new food spot.");
+      FH.spotModal.open();
     };
 
     const nearBtn = $('#btn-find-near');
@@ -484,10 +481,7 @@
     const quickAddBtn = $('#btn-quick-add');
     if (quickAddBtn) {
       quickAddBtn.onclick = () => {
-        FH.auth.requireAuth(
-          () => FH.crowd.open(),
-          'Sign in with your email to add a newly discovered food cart to the map.'
-        );
+        FH.crowd.open();
       };
     }
 

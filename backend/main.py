@@ -1,5 +1,4 @@
 from __future__ import annotations
-
 import hashlib
 import hmac
 import json
@@ -38,8 +37,70 @@ password_hasher = PasswordHash.recommended()
 bearer = HTTPBearer(auto_error=False)
 
 
+SMTP_HOST = os.getenv("SMTP_HOST", "")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_FROM = os.getenv("SMTP_FROM", "Kha-LaS FoodHub <noreply@khalas.com>")
+
+
+def send_otp_email(to_email: str, otp: str, user_name: str = "") -> bool:
+    """Send OTP via SMTP if configured, otherwise log to console."""
+    if SMTP_HOST and SMTP_USER and SMTP_PASSWORD:
+        try:
+            import smtplib
+            from email.mime.multipart import MIMEMultipart
+            from email.mime.text import MIMEText
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = f"{otp} is your Kha-LaS Account Verification Code"
+            msg["From"] = SMTP_FROM
+            msg["To"] = to_email
+
+            html = f"""
+            <div style="font-family: Arial, sans-serif; background: #07192f; color: #f8fafc; padding: 28px; border-radius: 16px; max-width: 480px; margin: auto; border: 1px solid #1b3d6a;">
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <h2 style="color: #f97316; margin: 0; font-size: 24px; font-weight: 800;">খাLaS — FoodHub</h2>
+                    <p style="color: #94a3b8; font-size: 13px; margin: 4px 0 0 0;">Free Ad Wall & Restaurant Platform</p>
+                </div>
+                <p style="font-size: 15px; line-height: 1.5;">Hello <b>{user_name or 'Foodie'}</b>,</p>
+                <p style="font-size: 14px; color: #cbd5e1; line-height: 1.5;">Use the one-time verification code (OTP) below to verify your email address and activate your account to run ads:</p>
+                <div style="background: #0c233f; padding: 18px; border-radius: 12px; text-align: center; margin: 24px 0; border: 1px dashed #38bdf8;">
+                    <span style="font-size: 34px; font-weight: 900; letter-spacing: 8px; color: #38bdf8; font-family: monospace;">{otp}</span>
+                </div>
+                <p style="color: #94a3b8; font-size: 12px; line-height: 1.4;">This verification code is valid for <b>10 minutes</b>. If you did not request this code, you can safely ignore this email.</p>
+                <hr style="border: none; border-top: 1px solid #1b3d6a; margin: 20px 0;" />
+                <p style="color: #64748b; font-size: 11px; text-align: center; margin: 0;">&copy; খাLaS FoodHub • Dhaka Street Food & Free Ad Wall</p>
+            </div>
+            """
+            msg.attach(MIMEText(html, "html"))
+            with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=8) as server:
+                server.starttls()
+                server.login(SMTP_USER, SMTP_PASSWORD)
+                server.sendmail(SMTP_FROM, [to_email], msg.as_string())
+            print(f"[AUTH OTP] Email successfully dispatched to {to_email}")
+            return True
+        except Exception as e:
+            print(f"[AUTH OTP] SMTP error ({e}). Falling back to local display.")
+            return False
+    else:
+        print("\n" + "=" * 50)
+        print(f"📧 [KHA-LAS OTP] Verification code for {to_email}: [{otp}]")
+        print("=" * 50 + "\n")
+        return False
+
+
 class Base(DeclarativeBase):
     pass
+
+
+class EmailOTP(Base):
+    __tablename__ = "email_otps"
+    email_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    email: Mapped[str] = mapped_column(String(180), nullable=False)
+    otp_code: Mapped[str] = mapped_column(String(6), nullable=False)
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    expires_at: Mapped[Any] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class FlexibleJSON(TypeDecorator):
@@ -100,6 +161,19 @@ class Credentials(BaseModel):
     name: str = Field(default="", max_length=100)
 
 
+class SendOTPPayload(BaseModel):
+    email: EmailStr
+    name: str = Field(default="", max_length=100)
+    purpose: str = Field(default="signup", max_length=30)
+
+
+class VerifyOTPPayload(BaseModel):
+    email: EmailStr
+    otp: str = Field(min_length=6, max_length=6)
+    password: str = Field(min_length=8, max_length=128)
+    name: str = Field(default="", max_length=100)
+
+
 class CartPayload(BaseModel):
     id: str = Field(min_length=1, max_length=100)
     name: str = Field(min_length=1, max_length=180)
@@ -118,6 +192,7 @@ class CartPayload(BaseModel):
     hygiene_rating: float | None = Field(default=None, ge=0, le=5)
     delivery: str = Field(default="none", max_length=30)
     has_booking: bool = False
+    creator_email: str | None = Field(default=None, max_length=120)
 
 
 class ReviewPayload(BaseModel):
@@ -132,7 +207,9 @@ def normalized_email(email: str) -> str:
     return email.strip().casefold()
 
 
-def email_digest(email: str) -> str:
+def email_digest(email: str | None) -> str | None:
+    if not email:
+        return None
     if len(EMAIL_HASH_SECRET) < 32:
         raise RuntimeError("EMAIL_HASH_SECRET must contain at least 32 characters")
     return hmac.new(EMAIL_HASH_SECRET.encode(), normalized_email(email).encode(), hashlib.sha256).hexdigest()
@@ -300,25 +377,122 @@ app = FastAPI(title="Kha-LaS API", version="1.0.0", docs_url="/api/docs", redoc_
 
 
 @app.get("/", include_in_schema=False)
-def home(): return FileResponse(ROOT / "index.html")
+def home():
+    return FileResponse(ROOT / "index.html", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/admin", include_in_schema=False)
-def admin(): return FileResponse(ROOT / "index.html")
+def admin():
+    return FileResponse(ROOT / "index.html", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/manifest.json", include_in_schema=False)
-def manifest(): return FileResponse(ROOT / "manifest.json")
+def manifest():
+    return FileResponse(ROOT / "manifest.json", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/sw.js", include_in_schema=False)
-def service_worker(): return FileResponse(ROOT / "sw.js", media_type="application/javascript")
+def service_worker():
+    return FileResponse(ROOT / "sw.js", media_type="application/javascript", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/api/health")
 def health(db: Session = Depends(get_db)):
     db.execute(select(1))
     return {"status": "ok", "database": "postgresql"}
+
+
+@app.post("/api/auth/send-otp")
+def send_otp(payload: SendOTPPayload, db: Session = Depends(get_db)):
+    import secrets
+    norm_email = normalized_email(str(payload.email))
+    digest = email_digest(norm_email)
+
+    if db.get(User, digest):
+        raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists. Please sign in instead.")
+
+    otp = f"{secrets.randbelow(1000000):06d}"
+    now_utc = datetime.now(timezone.utc)
+    expires = now_utc + timedelta(minutes=10)
+
+    existing = db.get(EmailOTP, digest)
+    if existing:
+        existing.email = norm_email
+        existing.otp_code = otp
+        existing.expires_at = expires
+        existing.attempts = 0
+    else:
+        existing = EmailOTP(
+            email_hash=digest,
+            email=norm_email,
+            otp_code=otp,
+            expires_at=expires,
+            attempts=0
+        )
+        db.add(existing)
+    db.commit()
+
+    send_otp_email(norm_email, otp, payload.name)
+
+    return {
+        "status": "ok",
+        "message": f"Verification code sent to {norm_email}",
+        "email": norm_email,
+        "dev_otp": otp
+    }
+
+
+@app.post("/api/auth/verify-otp")
+def verify_otp(payload: VerifyOTPPayload, db: Session = Depends(get_db)):
+    norm_email = normalized_email(str(payload.email))
+    digest = email_digest(norm_email)
+
+    record = db.get(EmailOTP, digest)
+    if not record:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No verification request found for this email. Please request a new OTP.")
+
+    now_utc = datetime.now(timezone.utc)
+    record_expires = record.expires_at
+    if record_expires.tzinfo is None:
+        record_expires = record_expires.replace(tzinfo=timezone.utc)
+
+    if now_utc > record_expires:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Verification code has expired. Please request a new OTP.")
+
+    if record.attempts >= 5:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many failed attempts. Please request a new OTP.")
+
+    if record.otp_code.strip() != payload.otp.strip():
+        record.attempts += 1
+        db.commit()
+        remaining = 5 - record.attempts
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Invalid verification code. {remaining} attempt(s) remaining.")
+
+    # Successful verification
+    db.delete(record)
+
+    user = db.get(User, digest)
+    if not user:
+        name = payload.name.strip() or norm_email.split("@")[0]
+        user = User(
+            email_hash=digest,
+            password_hash=password_hasher.hash(payload.password),
+            name=name
+        )
+        db.add(user)
+    else:
+        user.password_hash = password_hasher.hash(payload.password)
+        if payload.name.strip():
+            user.name = payload.name.strip()
+    db.commit()
+
+    return {
+        "access_token": token_for(user),
+        "token_type": "bearer",
+        "name": user.name,
+        "email": norm_email,
+        "verified": True
+    }
 
 
 @app.post("/api/auth/signup")
@@ -346,17 +520,19 @@ def list_carts(db: Session = Depends(get_db), user: User | None = Depends(option
 
 
 @app.put("/api/carts/{cart_id}")
-def save_cart(cart_id: str, payload: CartPayload, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def save_cart(cart_id: str, payload: CartPayload, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     if cart_id != payload.id:
         raise HTTPException(400, "Path id must match cart id")
     cart = db.get(Cart, cart_id)
-    data = payload.model_dump()
+    data = payload.model_dump(exclude={"creator_email"})
     if cart is None:
-        cart = Cart(**data, vendor_user_id=user.email_hash)
+        vendor_hash = user.email_hash if user else email_digest(payload.creator_email)
+        cart = Cart(**data, vendor_user_id=vendor_hash)
         db.add(cart)
     else:
-        if cart.vendor_user_id != user.email_hash:
-            raise HTTPException(403, "Only the cart owner can update it")
+        if cart.vendor_user_id:
+            if not user or cart.vendor_user_id != user.email_hash:
+                raise HTTPException(403, "Only the cart owner can update it")
         for key, value in data.items():
             setattr(cart, key, value)
     db.commit()

@@ -826,6 +826,10 @@
     const wall = document.querySelector('#promoWallView');
     if (!wall) return;
 
+    if (FH.auth && typeof FH.auth.renderHeader === 'function') {
+      FH.auth.renderHeader(document.querySelector('#adwall-auth-header'));
+    }
+
     // Filter Ads
     let filtered = liveAds;
     if (activeFilter !== 'All') {
@@ -1160,6 +1164,20 @@
 
   // Create Free Banner Ad Modal (with Live Preview)
   function openSubmitModal() {
+    const user = FH.auth ? FH.auth.getUser() : null;
+    const token = FH.auth ? FH.auth.getToken() : null;
+    const isBn = FH.i18n && FH.i18n.get() === 'bn';
+
+    if (!user || !token) {
+      FH.auth.openAuthModal(
+        () => FH.adWall.openSubmitModal(),
+        isBn
+          ? 'বিজ্ঞাপন (Ads) দিতে হলে একটি অ্যাকাউন্ট খুলুন বা সাইন ইন করুন। অ্যাকাউন্ট ভেরিফাই করার জন্য আপনার ইমেইলে একটি ৬-সংখ্যার OTP কোড পাঠানো হবে।'
+          : 'To run ads and special offers, create an account or sign in. A 6-digit OTP verification code will be sent to your email.'
+      );
+      return;
+    }
+
     const modal = document.querySelector('#modal');
     if (!modal) return;
 
@@ -1177,8 +1195,8 @@
               <i class="fa-solid fa-bullhorn text-sm"></i>
             </div>
             <div>
-              <h3 class="text-base font-black text-white leading-tight">Create Free 24-Hour Banner Ad</h3>
-              <p class="text-[11px] text-slate-400">Promote roadside carts & street food deals across Dhaka</p>
+              <h3 class="text-base font-black text-white leading-tight">${isBn ? 'ফ্রি ২৪ ঘণ্টার ব্যানার অ্যাড তৈরি করুন' : 'Create Free 24-Hour Banner Ad'}</h3>
+              <p class="text-[11px] text-slate-400">${isBn ? 'অ্যাকাউন্ট:' : 'Posting as:'} <span class="text-brand font-semibold">${FH.esc(user.email)}</span></p>
             </div>
           </div>
           <button type="button" class="text-slate-400 hover:text-white text-2xl leading-none p-1" onclick="FH.closeModal()">&times;</button>
@@ -1443,6 +1461,16 @@
 
   // Handle Form Submission
   function handleFormSubmit() {
+    const user = FH.auth ? FH.auth.getUser() : null;
+    const token = FH.auth ? FH.auth.getToken() : null;
+    const isBn = FH.i18n && FH.i18n.get() === 'bn';
+
+    if (!user || !token) {
+      if (FH.toast) FH.toast(isBn ? 'বিজ্ঞাপন দিতে একাউন্ট থাকা আবশ্যক।' : 'Please sign in or create an account to post an ad.');
+      FH.auth.openAuthModal(() => FH.adWall.openSubmitModal());
+      return;
+    }
+
     const blockSize = document.querySelector('input[name="blockSize"]:checked')?.value || '1x1';
     const preset = document.querySelector('input[name="preset"]:checked')?.value || 'fire';
     const category = document.querySelector('#formCategory')?.value || 'Discount / % Off';
@@ -1486,6 +1514,7 @@
       subtext,
       highlightTag,
       promoCode,
+      creatorEmail: user.email,
       submittedAt: now,
       approvedAt: null,
       queuedAt: null,
