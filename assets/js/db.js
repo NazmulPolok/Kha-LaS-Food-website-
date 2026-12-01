@@ -33,7 +33,8 @@
       phone: row.phone || '',
       about: row.description || '',
       photos: Array.isArray(row.photos) ? row.photos : [],
-      creator: row.is_mine ? ((FH.auth.getUser() || {}).email || 'member') : (row.has_vendor ? 'member' : 'system'),
+      creator: row.creator_email || (row.is_mine ? ((FH.auth.getUser() || {}).email || 'member') : (row.has_vendor ? 'member' : 'system')),
+      confirmations: Array.isArray(row.confirmations) ? row.confirmations : [],
       hasBooking: Boolean(row.has_booking),
       address: row.address || '',
       hygiene: row.hygiene_rating == null ? undefined : Number(row.hygiene_rating),
@@ -184,6 +185,65 @@
       if (!spot) return false;
       await this.saveCart(spot);
       return true;
+    },
+
+    async confirmSpot(cartId, email) {
+      return request(`/carts/${encodeURIComponent(cartId)}/confirm`, {
+        method: 'POST',
+        body: JSON.stringify({ email })
+      });
+    },
+
+    async unconfirmSpot(cartId, email) {
+      return request(`/carts/${encodeURIComponent(cartId)}/confirm?email=${encodeURIComponent(email)}`, {
+        method: 'DELETE'
+      });
+    },
+
+    async getContributorSummary(email) {
+      return request(`/contributors/summary?email=${encodeURIComponent(email)}`);
+    },
+
+    async listAds() {
+      return request('/ads');
+    },
+
+    async listMyAds() {
+      return request('/ads/my');
+    },
+
+    async createAd(ad) {
+      return request('/ads', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: ad.id,
+          spot_id: ad.spotId || null,
+          spot_name: ad.spotName,
+          spot_area: ad.spotArea || 'Dhaka',
+          block_size: ad.blockSize || '1x1',
+          category: ad.category || 'Discount / % Off',
+          preset: ad.preset || 'fire',
+          headline: ad.headline,
+          subtext: ad.subtext || '',
+          highlight_tag: ad.highlightTag || '',
+          promo_code: ad.promoCode || '',
+          status: ad.status || 'PENDING_APPROVAL',
+          approved_at: ad.approvedAt || null,
+          queued_at: ad.queuedAt || null,
+          expires_at: ad.expiresAt || null
+        })
+      });
+    },
+
+    async updateAd(adId, patch) {
+      return request(`/ads/${encodeURIComponent(adId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch)
+      });
+    },
+
+    async deleteAd(adId) {
+      return request(`/ads/${encodeURIComponent(adId)}`, { method: 'DELETE' });
     },
 
     _rowToSpot: rowToSpot,

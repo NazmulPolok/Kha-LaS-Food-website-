@@ -690,6 +690,9 @@
             pathao: 'https://pathao.com/bn/food/'
           };
 
+          if (!user && creatorEmail) {
+            localStorage.setItem('foodhub_guest_email', creatorEmail.toLowerCase());
+          }
           FH.store.addSpot(newSpot);
           closeSelf();
           const threshold = FH.VERIFIED_THRESHOLD || 25;

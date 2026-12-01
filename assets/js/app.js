@@ -134,7 +134,9 @@
     const count = confs.length;
     const isVerified = count >= THRESHOLD;
     const user = FH.auth.getUser();
-    const hasConfirmed = user ? confs.includes(user.email) : false;
+    const guestEmail = (localStorage.getItem('foodhub_guest_email') || '').trim().toLowerCase();
+    const activeEmail = (user && user.email) ? user.email.toLowerCase() : guestEmail;
+    const hasConfirmed = activeEmail ? confs.includes(activeEmail) : false;
     const progressPct = isVerified ? 100 : Math.min(100, Math.round((count / THRESHOLD) * 100));
     const isOwner = user && user.email === s.creator;
     const groundScore = Math.min(10, Math.round((count / THRESHOLD) * 10 * 10) / 10);
@@ -281,27 +283,56 @@
     const btnConfirm = el.querySelector('#btn-toggle-confirm');
     if (btnConfirm) {
       btnConfirm.onclick = () => {
-        const u = FH.auth.getUser();
-        if (!u) {
-          FH.auth.openAuthModal(loggedInUser => {
-            FH.store.confirmSpot(s.id, loggedInUser.email);
-            FH.toast(`Confirmed! You verified "${s.name}".`);
-          }, `Sign in with your Email to confirm "${s.name}". An account is required to verify spots.`);
+        const currentEmail = (FH.auth.getUser() && FH.auth.getUser().email) || (localStorage.getItem('foodhub_guest_email') || '').trim().toLowerCase();
+        const castVote = (voterEmail) => {
+          const normEmail = voterEmail.trim().toLowerCase();
+          if (FH.store.isConfirmedByUser(s.id, normEmail)) {
+            FH.store.unconfirmSpot(s.id, normEmail);
+            FH.toast(`Confirmation removed for "${s.name}".`);
+          } else {
+            FH.store.confirmSpot(s.id, normEmail);
+            const newCount = (s.confirmations || []).length;
+            if (newCount === THRESHOLD) {
+              FH.toast(`🎉 Hooray! "${s.name}" reached ${THRESHOLD} confirmations and is now officially Community Verified!`);
+            } else {
+              FH.toast(`Thank you! You confirmed "${s.name}" (${newCount} total confirmations).`);
+            }
+          }
+        };
+
+        if (!currentEmail) {
+          const isBn = FH.i18n && FH.i18n.get() === 'bn';
+          const m = $('#modal');
+          if (!m) return;
+          m.classList.remove('hidden');
+          m.classList.add('flex');
+          m.innerHTML = `
+            <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-md rounded-2xl p-6 space-y-4 shadow-2xl relative text-white">
+              <button id="guest-vote-close" type="button" class="absolute top-4 right-4 text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+              <div class="text-center space-y-1">
+                <div class="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-location-dot"></i></div>
+                <h3 class="text-base font-bold text-white">${isBn ? 'ভোট / উপস্থিতি নিশ্চিত করুন' : 'Confirm Spot Presence'}</h3>
+                <p class="text-xs text-slate-400">${isBn ? 'ভোট দিতে কোনো অ্যাকাউন্ট খোলা লাগবে না — শুধু আপনার ইমেইল দিন:' : 'No account needed to vote — just enter your email:'}</p>
+              </div>
+              <form id="guest-vote-form" class="space-y-3">
+                <input id="guest-vote-email" type="email" required placeholder="your.name@example.com" class="w-full px-3 py-2 border border-[#1b3d6a] bg-[#0c233f] text-white rounded-xl text-sm focus:border-brand focus:outline-none">
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-sm transition">${isBn ? 'ইমেইল দিয়ে কনফার্ম করুন' : 'Confirm with Email'}</button>
+              </form>
+            </div>`;
+          $('#guest-vote-close').onclick = () => FH.closeModal();
+          m.onclick = ev => { if (ev.target === m) FH.closeModal(); };
+          $('#guest-vote-form').onsubmit = ev => {
+            ev.preventDefault();
+            const val = ($('#guest-vote-email').value || '').trim().toLowerCase();
+            if (!val) return;
+            localStorage.setItem('foodhub_guest_email', val);
+            FH.closeModal();
+            castVote(val);
+          };
           return;
         }
 
-        if (hasConfirmed) {
-          FH.store.unconfirmSpot(s.id, u.email);
-          FH.toast(`Confirmation removed for "${s.name}".`);
-        } else {
-          FH.store.confirmSpot(s.id, u.email);
-          const newCount = (s.confirmations || []).length;
-          if (newCount === THRESHOLD) {
-            FH.toast(`🎉 Hooray! "${s.name}" reached the lower limit of 25 confirmations and is now officially Community Verified!`);
-          } else {
-            FH.toast(`Thank you! You confirmed "${s.name}" (${newCount} total confirmations).`);
-          }
-        }
+        castVote(currentEmail);
       };
     }
 

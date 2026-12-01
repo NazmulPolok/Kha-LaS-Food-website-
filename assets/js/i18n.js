@@ -1,5 +1,5 @@
 /* ============================================================
-   খাLaS — Internationalization (i18n) Engine (Bangla & English)
+   খাlLaas — Internationalization (i18n) Engine (Bangla & English)
    ============================================================ */
 (function () {
   window.FH = window.FH || {};
@@ -9,7 +9,7 @@
 
   const DICTIONARY = {
     en: {
-      tagline: 'Food craving? Just Kha-LaS!',
+      tagline: 'Food craving? Just KhalLaas!',
       theme_dark: 'Dark',
       theme_light: 'Light',
       ad_wall: 'Free Ad Wall',
@@ -100,7 +100,7 @@
       otp_dev_hint: 'Demo OTP (Auto-fill)',
       otp_back_to_signup: 'Change email / Back',
       otp_sent_toast: 'Verification code sent to your email.',
-      otp_verified_toast: 'Email verified successfully! Welcome to খাLaS.',
+      otp_verified_toast: 'Email verified successfully! Welcome to খাlLaas.',
       promo_wall_title: 'Free 24h Food Promo Wall',
       promo_wall_sub: 'Promote special discounts, new items, and combo offers free for 24 hours!',
       post_promo_btn: 'Post Offer Free',
@@ -140,7 +140,7 @@
       'Cafe': 'Cafe'
     },
     bn: {
-      tagline: 'খাবারের খোঁজ? ব্যস, খাLaS!',
+      tagline: 'খাবারের খোঁজ? ব্যস, খাlLaas!',
       theme_dark: 'ডার্ক',
       theme_light: 'লাইট',
       ad_wall: 'ফ্রি অ্যাড ওয়াল',
@@ -231,7 +231,7 @@
       otp_dev_hint: 'ডেমো ওটিপি (অটো-ফিল)',
       otp_back_to_signup: 'ইমেইল পরিবর্তন / ফিরে যান',
       otp_sent_toast: 'আপনার ইমেইলে ভেরিফিকেশন কোড পাঠানো হয়েছে।',
-      otp_verified_toast: 'ইমেইল সফলভাবে ভেরিফাই হয়েছে! খাLaS-এ স্বাগতম।',
+      otp_verified_toast: 'ইমেইল সফলভাবে ভেরিফাই হয়েছে! খাlLaas-এ স্বাগতম।',
       promo_wall_title: 'ফ্রি ২৪ ঘণ্টার ফুড অফার বোর্ড',
       promo_wall_sub: 'আপনার রেস্টুরেন্টের যেকোনো বিশেষ ছাড়, নতুন খাবার বা কম্বো অফার ২৪ ঘণ্টার জন্য ফ্রি পোস্ট করুন!',
       post_promo_btn: 'অফার পোস্ট করুন (ফ্রি)',

@@ -200,7 +200,9 @@ FH.SEED = [
           if ((!remote.food || !remote.food.length) && Array.isArray(localFood) && localFood.length) {
             existing.food = localFood;
           }
-          existing.confirmations = Array.isArray(localConfirmations) ? localConfirmations : [];
+          existing.confirmations = Array.isArray(remote.confirmations)
+            ? remote.confirmations
+            : (Array.isArray(localConfirmations) ? localConfirmations : []);
         } else {
           remote.confirmations = remote.confirmations || [];
           S.spots.unshift(remote);
@@ -247,24 +249,32 @@ FH.SEED = [
     },
     confirmSpot(id, email) {
       const s = this.get(id);
-      if (!s || !email) return false;
+      const norm = (email || '').trim().toLowerCase();
+      if (!s || !norm) return false;
       s.confirmations = s.confirmations || [];
-      if (!s.confirmations.includes(email)) {
-        s.confirmations.push(email);
+      if (!s.confirmations.includes(norm)) {
+        s.confirmations.push(norm);
         this.save();
         this.emit();
+        if (FH.db && FH.db.enabled && FH.db.confirmSpot) {
+          FH.db.confirmSpot(id, norm).catch(err => console.warn('[FH.store] Could not sync confirmation to DB:', err));
+        }
         return true;
       }
       return false;
     },
     unconfirmSpot(id, email) {
       const s = this.get(id);
-      if (!s || !email || !s.confirmations) return false;
-      const idx = s.confirmations.indexOf(email);
+      const norm = (email || '').trim().toLowerCase();
+      if (!s || !norm || !s.confirmations) return false;
+      const idx = s.confirmations.indexOf(norm);
       if (idx !== -1) {
         s.confirmations.splice(idx, 1);
         this.save();
         this.emit();
+        if (FH.db && FH.db.enabled && FH.db.unconfirmSpot) {
+          FH.db.unconfirmSpot(id, norm).catch(err => console.warn('[FH.store] Could not remove confirmation in DB:', err));
+        }
         return true;
       }
       return false;

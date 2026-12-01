@@ -319,7 +319,7 @@
                 .catch(err => console.warn('[FH.auth] Could not refresh account carts:', err));
             }
 
-            FH.toast(FH.t('otp_verified_toast', 'Email verified successfully! Welcome to খাLaS.'));
+            FH.toast(FH.t('otp_verified_toast', 'Email verified successfully! Welcome to খাlLaas.'));
             FH.closeModal();
             FH.store.emit();
 
@@ -344,7 +344,7 @@
             <button id="auth-close" type="button" aria-label="Close" class="absolute top-4 right-4 text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
             <div class="text-center space-y-1">
               <div class="w-12 h-12 rounded-full bg-brand/10 border border-brand/30 text-brand flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-user-shield"></i></div>
-              <h2 class="text-lg font-bold text-white">${FH.t('auth_title', 'খাLaS Account')}</h2>
+              <h2 class="text-lg font-bold text-white">${FH.t('auth_title', 'খাlLaas Account')}</h2>
               <p class="text-xs text-slate-400 leading-relaxed">${FH.esc(message || FH.t('auth_desc', 'Sign in or create an account with email verification to run ads and manage spots.'))}</p>
             </div>
             <div class="flex rounded-xl border border-[#1b3d6a] p-1 bg-[#0c233f]">

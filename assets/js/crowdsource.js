@@ -304,7 +304,7 @@
           statusUpdatedBy: creatorEmail,
           phone,
           address,
-          about: notes || `${name} — a ${cartType} cart discovered by the খাLaS community.`,
+          about: notes || `${name} — a ${cartType} cart discovered by the খাlLaas community.`,
           creator: creatorEmail,
           confirmations: [creatorEmail],
           photos: [],

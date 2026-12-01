@@ -1,5 +1,5 @@
 /* ============================================================
-   খাLaS — Runtime configuration
+   খাlLaas — Runtime configuration
    ------------------------------------------------------------
    Mapbox's public token is optional. Database settings stay on the server
    in DATABASE_URL and are never exposed to browser JavaScript.

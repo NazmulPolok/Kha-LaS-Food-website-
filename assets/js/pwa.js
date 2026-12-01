@@ -16,7 +16,7 @@
     button.id = 'btn-install-app';
     button.type = 'button';
     button.className = 'hidden items-center gap-2 bg-[#0c233f] border border-[#14355f] text-white hover:text-brand hover:border-brand px-3 py-2 rounded-xl text-xs font-bold shadow-2xl transition active:scale-95';
-    button.title = 'Install খাLaS on this device';
+    button.title = 'Install খাlLaas on this device';
     button.innerHTML = '<i class="fa-solid fa-download text-brand"></i><span>Install</span>';
 
     if (target) {
@@ -36,7 +36,7 @@
       }
       installPrompt.prompt();
       const result = await installPrompt.userChoice;
-      if (result && result.outcome === 'accepted') FH.toast('Installing খাLaS…');
+      if (result && result.outcome === 'accepted') FH.toast('Installing খাlLaas…');
       installPrompt = null;
       button.classList.add('hidden');
       button.classList.remove('flex');
@@ -70,7 +70,7 @@
         installPrompt = null;
         const button = document.getElementById('btn-install-app');
         if (button) button.remove();
-        if (typeof FH.toast === 'function') FH.toast('খাLaS installed. Find it on your home screen!');
+        if (typeof FH.toast === 'function') FH.toast('খাlLaas installed. Find it on your home screen!');
       });
 
       if (typeof FH.toast === 'function') {

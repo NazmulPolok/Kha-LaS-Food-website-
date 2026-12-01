@@ -1,5 +1,5 @@
 /**
- * খাLaS — 24-Hour Free Ad Wall & Private Admin Queue Moderation System
+ * খাlLaas — 24-Hour Free Ad Wall & Private Admin Queue Moderation System
  * Multi-block Bento Grid, Capacity Enforcement, Auto-Expiry, & FIFO Queue Engine
  */
 (function () {
@@ -1325,7 +1325,7 @@
 
                 <div>
                   <label class="block font-bold text-slate-200 mb-1">Promo Code (Optional)</label>
-                  <input type="text" id="formPromoCode" placeholder="e.g. KHALAS24" class="w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-brand uppercase font-mono">
+                  <input type="text" id="formPromoCode" placeholder="e.g. KHALLAAS24" class="w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-brand uppercase font-mono">
                 </div>
               </div>
             </form>
@@ -1546,6 +1546,9 @@
     }
 
     saveState();
+    if (FH.db && typeof FH.db.createAd === 'function') {
+      FH.db.createAd(newAd).catch(err => console.warn('[FH.adWall] Could not persist ad to DB:', err));
+    }
     FH.closeModal();
     renderWall();
     renderAdmin();
@@ -1585,6 +1588,14 @@
     }
 
     saveState();
+    if (FH.db && typeof FH.db.updateAd === 'function') {
+      FH.db.updateAd(ad.id, {
+        status: ad.status,
+        approved_at: ad.approvedAt || null,
+        queued_at: ad.queuedAt || null,
+        expires_at: ad.expiresAt || null
+      }).catch(err => console.warn('[FH.adWall] Could not update ad status in DB:', err));
+    }
     renderAdmin();
     renderWall();
   }
@@ -1594,6 +1605,9 @@
     if (idx !== -1) {
       const removed = pendingAds.splice(idx, 1)[0];
       saveState();
+      if (FH.db && typeof FH.db.deleteAd === 'function') {
+        FH.db.deleteAd(removed.id).catch(err => console.warn('[FH.adWall] Could not delete ad in DB:', err));
+      }
       renderAdmin();
       if (FH.toast) FH.toast(`Rejected ad: "${removed.headline}".`);
     }
@@ -1619,6 +1633,13 @@
     liveAds.push(ad);
 
     saveState();
+    if (FH.db && typeof FH.db.updateAd === 'function') {
+      FH.db.updateAd(ad.id, {
+        status: ad.status,
+        approved_at: ad.approvedAt || null,
+        expires_at: ad.expiresAt || null
+      }).catch(err => console.warn('[FH.adWall] Could not promote ad in DB:', err));
+    }
     renderAdmin();
     renderWall();
     if (FH.toast) FH.toast(`Promoted "${ad.headline}" (${ad.blockSize}) to LIVE.`);
@@ -1629,6 +1650,9 @@
     if (idx !== -1) {
       const removed = queuedAds.splice(idx, 1)[0];
       saveState();
+      if (FH.db && typeof FH.db.deleteAd === 'function') {
+        FH.db.deleteAd(removed.id).catch(err => console.warn('[FH.adWall] Could not delete queued ad in DB:', err));
+      }
       renderAdmin();
       if (FH.toast) FH.toast(`Deleted "${removed.headline}" from queue.`);
     }
@@ -1734,9 +1758,31 @@
     });
   }
 
+  // Sync remote DB ads into local state
+  function syncRemoteAds() {
+    if (!FH.db || typeof FH.db.listAds !== 'function') return;
+    FH.db.listAds().then(res => {
+      if (!res || !Array.isArray(res.ads) || !res.ads.length) return;
+      const remoteById = new Map(res.ads.map(a => [a.id, a]));
+      const mergeInto = (arr) => arr.filter(a => !remoteById.has(a.id));
+      liveAds = mergeInto(liveAds);
+      queuedAds = mergeInto(queuedAds);
+      pendingAds = mergeInto(pendingAds);
+      res.ads.forEach(a => {
+        if (a.status === 'LIVE') liveAds.push(a);
+        else if (a.status === 'QUEUED') queuedAds.push(a);
+        else if (a.status === 'PENDING_APPROVAL') pendingAds.push(a);
+      });
+      saveState();
+      renderWall();
+      renderAdmin();
+    }).catch(err => console.warn('[FH.adWall] Remote ads sync skipped:', err));
+  }
+
   // Initialize
   function init() {
     loadState();
+    syncRemoteAds();
 
     // Start 1-second auto-expiry interval
     if (countdownInterval) clearInterval(countdownInterval);

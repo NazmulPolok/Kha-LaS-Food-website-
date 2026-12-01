@@ -1,5 +1,5 @@
 /* ============================================================
-   খাLaS service worker
+   খাlLaas service worker
    ------------------------------------------------------------
    App-shell precache + runtime caching for CDN assets.
    Mapbox tiles/styles and API requests always go to the network
@@ -90,7 +90,7 @@ async function networkFirst(request) {
   } catch (err) {
     return (await caches.match('./index.html')) ||
       (await caches.match('./')) ||
-      new Response('Offline — open খাLaS once while online to cache the app.', {
+      new Response('Offline — open খাlLaas once while online to cache the app.', {
         status: 503,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' }
       });
