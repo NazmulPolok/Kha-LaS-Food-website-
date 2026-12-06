@@ -111,13 +111,13 @@
     const isBn = FH.i18n && FH.i18n.get() === 'bn';
     const found = FOOD_TAGS.find(t => t.id === tag || t.en === tag || t.bn === tag || String(tag).includes(t.en) || String(tag).includes(t.id));
     if (found) {
-      return `<span class="inline-flex items-center gap-1 text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-md font-medium">
-        <i class="${found.icon} text-[9px]"></i> <span>${escapeHtml(isBn ? found.bn : found.en)}</span>
+      return `<span class="inline-flex items-center gap-1 text-xs bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-md font-medium">
+        <i class="${found.icon} text-xs"></i> <span>${escapeHtml(isBn ? found.bn : found.en)}</span>
       </span>`;
     }
     const cleanStr = String(tag).replace(/[\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u27bf]/g, '').trim();
-    return `<span class="inline-flex items-center gap-1 text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-md font-medium">
-      <i class="fa-solid fa-tag text-amber-400 text-[9px]"></i> <span>${escapeHtml(cleanStr || tag)}</span>
+    return `<span class="inline-flex items-center gap-1 text-xs bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-md font-medium">
+      <i class="fa-solid fa-tag text-amber-400 text-xs"></i> <span>${escapeHtml(cleanStr || tag)}</span>
     </span>`;
   }
 
@@ -127,17 +127,17 @@
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="w-6 h-6 rounded-full bg-brand/15 border border-brand/30 text-brand flex items-center justify-center text-[10px] font-bold shrink-0">
+            <span class="w-6 h-6 rounded-full bg-brand/15 border border-brand/30 text-brand flex items-center justify-center text-xs font-bold shrink-0">
               ${escapeHtml((review.authorName || 'A').charAt(0).toUpperCase())}
             </span>
             <b class="text-xs text-white truncate">${escapeHtml(review.authorName || 'Anonymous Foodie')}</b>
-            ${review.pending ? '<span class="text-[9px] text-amber-300 border border-amber-500/30 bg-amber-950/40 px-1.5 rounded-full">saving…</span>' : ''}
+            ${review.pending ? '<span class="text-xs text-amber-300 border border-amber-500/30 bg-amber-950/40 px-1.5 rounded-full">saving…</span>' : ''}
           </div>
-          <div class="text-[10px] text-slate-500 mt-0.5">${formatDate(review.createdAt)}</div>
+          <div class="text-xs text-slate-500 mt-0.5">${formatDate(review.createdAt)}</div>
         </div>
         <div class="text-right shrink-0">
           ${stars(review.overall, 'text-amber-400')}
-          <div class="text-[10px] text-sky-300 mt-0.5"><i class="fa-solid fa-hands-bubbles"></i> ${isBn ? 'হাইজিন' : 'Hygiene'} ${FH.num(Number(review.hygiene || 5).toFixed(1))}/৫</div>
+          <div class="text-xs text-sky-300 mt-0.5"><i class="fa-solid fa-hands-bubbles"></i> ${isBn ? 'হাইজিন' : 'Hygiene'} ${FH.num(Number(review.hygiene || 5).toFixed(1))}/৫</div>
         </div>
       </div>
 
@@ -178,7 +178,7 @@
       const lang = isBn ? 'bn' : 'en';
 
       m.innerHTML = `
-        <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-lg rounded-2xl p-5 md:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto relative text-white" role="dialog" aria-modal="true" aria-label="${FH.t('write_review_modal_title', 'Write Food & Hygiene Review')}">
+        <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-lg rounded-2xl p-5 md:p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto relative text-white" role="dialog" aria-modal="true" aria-label="${FH.t('write_review_modal_title', 'Write Food & Hygiene Review')}">
           <!-- Modal Header -->
           <div class="flex items-start justify-between border-b border-[#1b3d6a] pb-3">
             <div>
@@ -213,7 +213,7 @@
                 `).join('')}
               </div>
 
-              <div id="food-taste-desc" class="text-[11px] font-medium text-amber-300">
+              <div id="food-taste-desc" class="text-xs font-medium text-amber-300">
                 ${TASTE_DESCRIPTIONS[5][lang]}
               </div>
             </div>
@@ -235,7 +235,7 @@
                 `).join('')}
               </div>
 
-              <div id="food-hygiene-desc" class="text-[11px] font-medium text-sky-300">
+              <div id="food-hygiene-desc" class="text-xs font-medium text-sky-300">
                 ${HYGIENE_DESCRIPTIONS[5][lang]}
               </div>
             </div>
@@ -265,11 +265,11 @@
             </div>
 
             <!-- User Auth Indicator -->
-            <div class="text-[11px] text-slate-400 flex items-center justify-between">
+            <div class="text-xs text-slate-400 flex items-center justify-between">
               <span class="flex items-center gap-1.5">
                 <i class="fa-solid fa-circle-check text-emerald-400"></i> ${isBn ? 'পোস্ট করছেন:' : 'Posting as'} <b class="text-white">${escapeHtml(user.email)}</b>
               </span>
-              <span class="text-[10px] text-slate-500">${isBn ? 'যাচাইকৃত ফুডি রিভিউ' : 'Verified Foodie Review'}</span>
+              <span class="text-xs text-slate-500">${isBn ? 'যাচাইকৃত ফুডি রিভিউ' : 'Verified Foodie Review'}</span>
             </div>
 
             <!-- Submit Button -->
@@ -409,9 +409,9 @@
                 <i class="fa-solid fa-utensils text-amber-400"></i>
                 <span>${FH.t('food_and_hygiene_reviews', 'Food Quality & Hygiene Reviews')}</span>
               </h3>
-              <p class="text-[11px] text-slate-300 mt-0.5">${isBn ? 'খাবারের স্বাদ, মান ও পরিচ্ছন্নতার উপর কমিউনিটি রিভিউ' : 'Community ratings on food taste, quality & cleanliness'}</p>
+              <p class="text-xs text-slate-300 mt-0.5">${isBn ? 'খাবারের স্বাদ, মান ও পরিচ্ছন্নতার উপর কমিউনিটি রিভিউ' : 'Community ratings on food taste, quality & cleanliness'}</p>
             </div>
-            <span class="text-[10px] font-mono text-slate-200 bg-[#07192f] border border-[#1b3d6a] px-2.5 py-1 rounded-full shrink-0">
+            <span class="text-xs font-mono text-slate-200 bg-[#07192f] border border-[#1b3d6a] px-2.5 py-1 rounded-full shrink-0">
               ${FH.num(avg.count)} ${FH.t('reviews_count', 'reviews')}
             </span>
           </div>
@@ -424,7 +424,7 @@
           <!-- Score Overview Cards -->
           <div class="grid grid-cols-2 gap-2">
             <div class="rounded-xl border border-[#1b3d6a] bg-[#07192f] p-3">
-              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+              <div class="text-xs uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
                 <i class="fa-solid fa-burger text-amber-400"></i> ${FH.t('food_taste_rating', 'Food Taste')}
               </div>
               <div class="text-xl font-black text-white mt-1">
@@ -436,7 +436,7 @@
             </div>
 
             <div class="rounded-xl border border-[#1b3d6a] bg-[#07192f] p-3">
-              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+              <div class="text-xs uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
                 <i class="fa-solid fa-hands-bubbles text-sky-400"></i> ${FH.t('hygiene_rating', 'Cart Hygiene')}
               </div>
               <div class="text-xl font-black text-white mt-1">
@@ -456,9 +456,9 @@
 
           <!-- Community Reviews Feed -->
           <div class="space-y-2 pt-1 border-t border-[#14355f]">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
               <span>${isBn ? `কমিউনিটি রিভিউ (${FH.num(reviews.length)})` : `Community Reviews (${reviews.length})`}</span>
-              <span class="text-[10px] text-slate-500 font-normal">${isBn ? 'সর্বশেষ' : 'Latest first'}</span>
+              <span class="text-xs text-slate-500 font-normal">${isBn ? 'সর্বশেষ' : 'Latest first'}</span>
             </div>
 
             <div id="review-list" class="space-y-2">

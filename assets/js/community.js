@@ -22,7 +22,7 @@
     feed(id) {
       const f = document.getElementById('feed'); if (!f) return;
       const a = FH.store.S.chat[id] || [];
-      f.innerHTML = a.length ? a.map(m => `<div class="p-1.5 rounded-lg bg-[#0c233f] border border-[#14355f]"><b class="text-white">${FH.esc(m.u)}</b> <span class="text-[10px] text-slate-400 ml-1">${ago(m.ts)}</span><div class="text-slate-300 mt-0.5">${FH.esc(m.t)}</div></div>`).join('')
+      f.innerHTML = a.length ? a.map(m => `<div class="p-1.5 rounded-lg bg-[#0c233f] border border-[#14355f]"><b class="text-white">${FH.esc(m.u)}</b> <span class="text-xs text-slate-400 ml-1">${ago(m.ts)}</span><div class="text-slate-300 mt-0.5">${FH.esc(m.t)}</div></div>`).join('')
         : '<p class="text-slate-400 py-3 text-center">No messages yet. Share the first update about queue or food taste!</p>';
       f.scrollTop = f.scrollHeight;
     }

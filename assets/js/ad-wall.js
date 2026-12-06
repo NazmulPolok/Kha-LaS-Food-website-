@@ -1,63 +1,190 @@
 /**
- * খাlLaas — 24-Hour Free Ad Wall & Private Admin Queue Moderation System
- * Multi-block Bento Grid, Capacity Enforcement, Auto-Expiry, & FIFO Queue Engine
+ * খাlLaas — 24-Hour Free Ad Wall & Admin Moderation
+ *
+ * State model
+ *  - When the API is reachable the SERVER is the source of truth: placement (live/queue/pending),
+ *    approval mode, 24h expiry and FIFO promotion all happen server-side, so every visitor sees
+ *    the same wall. Nothing from the server is written to localStorage.
+ *  - When the API is offline the wall falls back to a local-only demo mode (localStorage), which
+ *    never auto-seeds fake ads. Sample ads must be loaded explicitly from the admin console.
+ *
+ * All card/admin buttons use data-adw attributes + one delegated listener, so vendor-supplied text
+ * is never interpolated into inline JavaScript.
  */
 (function () {
   window.FH = window.FH || {};
 
-  // Capacity Limits per Block Size
-  const LIMITS = {
-    '2x2': 2,   // Hero Mega (Max 2)
-    '2x1': 6,   // Wide Banner (Max 6)
-    '1x2': 4,   // Tall Poster (Max 4)
-    '1x1': 16   // Square Card (Max 16)
-  };
+  const LIMITS = { '2x2': 2, '2x1': 6, '1x2': 4, '1x1': 16 };
   const TOTAL_CAPACITY = 28;
+  const SIZES = ['2x2', '2x1', '1x2', '1x1'];
+  const SIZE_KEY = { '2x2': 'hero', '2x1': 'wide', '1x2': 'tall', '1x1': 'square' };
+  const TTL = 24 * 3600 * 1000;
 
   const STORAGE_KEYS = {
     LIVE: 'khalas_ads_live',
     QUEUE: 'khalas_ads_queue',
     PENDING: 'khalas_ads_pending',
-    AUTO_APPROVE: 'khalas_ads_auto_approve',
-    SEEDED: 'khalas_ads_seeded_v2'
+    AUTO_APPROVE: 'khalas_ads_auto_approve'
   };
 
   const PRESETS = [
-    { id: 'fire', name: 'Fire Discount', icon: 'fa-fire', desc: 'Fiery red & charcoal embers', sampleBg: 'from-red-600 to-amber-600' },
-    { id: 'gold', name: 'Royal Biryani Gold', icon: 'fa-crown', desc: 'Regal obsidian black & gold foil', sampleBg: 'from-amber-500 to-yellow-300' },
-    { id: 'neon', name: 'Midnight Street Neon', icon: 'fa-bolt', desc: 'Dhaka nightlife cyber cyan & violet', sampleBg: 'from-purple-600 to-cyan-400' },
-    { id: 'emerald', name: 'Fresh Combo Emerald', icon: 'fa-leaf', desc: 'Lush dark jade & fresh mint', sampleBg: 'from-emerald-500 to-teal-400' },
-    { id: 'crimson', name: 'Grand Opening Crimson', icon: 'fa-sparkles', desc: 'Ruby crimson & festive sparkle', sampleBg: 'from-rose-600 to-pink-500' },
-    { id: 'deshi', name: 'Deshi Cart Classic', icon: 'fa-bowl-rice', desc: 'Dhaka street terracotta & mustard', sampleBg: 'from-amber-600 to-orange-500' }
+    { id: 'fire', name: 'Fire Discount', bn: 'ফায়ার ডিসকাউন্ট', icon: 'fa-fire', desc: 'Fiery red & charcoal embers', sampleBg: 'from-red-600 to-amber-600' },
+    { id: 'gold', name: 'Royal Biryani Gold', bn: 'রয়্যাল বিরিয়ানি গোল্ড', icon: 'fa-crown', desc: 'Regal obsidian black & gold foil', sampleBg: 'from-amber-500 to-yellow-300' },
+    { id: 'neon', name: 'Midnight Street Neon', bn: 'মিডনাইট স্ট্রিট নিয়ন', icon: 'fa-bolt', desc: 'Dhaka nightlife cyan & violet', sampleBg: 'from-purple-600 to-cyan-400' },
+    { id: 'emerald', name: 'Fresh Combo Emerald', bn: 'ফ্রেশ কম্বো এমারেল্ড', icon: 'fa-leaf', desc: 'Lush dark jade & fresh mint', sampleBg: 'from-emerald-500 to-teal-400' },
+    { id: 'crimson', name: 'Grand Opening Crimson', bn: 'গ্র্যান্ড ওপেনিং ক্রিমসন', icon: 'fa-star', desc: 'Ruby crimson & festive sparkle', sampleBg: 'from-rose-600 to-pink-500' },
+    { id: 'deshi', name: 'Deshi Cart Classic', bn: 'দেশি কার্ট ক্লাসিক', icon: 'fa-bowl-rice', desc: 'Dhaka street terracotta & mustard', sampleBg: 'from-amber-600 to-orange-500' }
   ];
 
-  const CATEGORIES = [
-    'Discount / % Off',
-    'Combo / Platter',
-    'Grand Opening',
-    'Late Night / Street Food'
-  ];
+  // Stored/submitted values stay English; only the labels are translated.
+  const CATEGORIES = ['Discount / % Off', 'Combo / Platter', 'Grand Opening', 'Late Night / Street Food'];
+  const CAT_KEY = {
+    'Discount / % Off': 'catDiscount',
+    'Combo / Platter': 'catCombo',
+    'Grand Opening': 'catOpening',
+    'Late Night / Street Food': 'catNight'
+  };
 
-  // State
+  /* ------------------------------------------------------------------ i18n */
+  const TR = {
+    en: {
+      wallTitle: 'Free Ad Wall', wallSub: 'Free promo board for Dhaka food spots • every ad runs for 24 hours',
+      back: 'Back to Live Map', backShort: 'Map', post: 'Post Free Ad', postShort: 'Post', myAds: 'My Ads',
+      all: 'All', catDiscount: 'Discount / % Off', catCombo: 'Combo / Platter', catOpening: 'Grand Opening', catNight: 'Late Night / Street Food',
+      hero: 'Hero Mega', wide: 'Wide Banner', tall: 'Tall Poster', square: 'Square Card',
+      liveSlots: 'Live slots', liveWord: 'Live', queueWord: 'Queue', loading: 'Loading ads…',
+      emptyTitle: 'No active ads in this category', emptyBody: 'Be the first to feature your cart or food spot on the 24-hour Free Ad Wall.', emptyCta: 'Post Free Ad Now',
+      viewMap: 'View on Map', viewShort: 'View', mapShort: 'Map', copyCode: 'Copy promo code', copied: 'Copied promo code: {code}', codeIs: 'Code: {code}',
+      sample: 'Sample', dhaka: 'Dhaka', roadside: 'Roadside spot in Dhaka',
+      cardLabel: '{headline} — {spot}. Open on map',
+      // submit form
+      formTitle: 'Create Free 24-Hour Banner Ad', postingAs: 'Posting as:', signInPrompt: 'To run ads and special offers, create an account or sign in. A 6-digit OTP verification code will be sent to your email.',
+      selSpot: 'Select Restaurant / Roadside Cart', customSpot: '+ Enter Custom Roadside Cart / Vendor', vendorName: 'Vendor / Cart Name', vendorArea: 'Location / Area',
+      vendorNamePh: 'e.g. Bailey Road Khichuri', vendorAreaPh: 'e.g. Bailey Road, Dhaka',
+      chooseSize: 'Choose Block Size & Placement', sizeSquare: '1x1 Card', sizeSquareD: 'Square', sizeWide: '2x1 Banner', sizeWideD: 'Wide strip', sizeTall: '1x2 Poster', sizeTallD: 'Tall pillar', sizeHero: '2x2 Hero', sizeHeroD: 'Mega spotlight',
+      slotsFree: '{n} free', slotsFull: 'Full • {n} waiting',
+      offerCat: 'Offer Category', presets: 'Banner Style (6 themes)', headline: 'Promo Headline', headlinePh: 'e.g. Buy 1 Get 1 Royal Kacchi Platter',
+      subtext: 'Subtext / Offer Details', subtextPh: 'e.g. Free clay pot borhani with all full platters after 8:00 PM.',
+      tagLabel: 'Highlight Badge Tag', tagPh: 'e.g. 50% OFF, BOGO', promoLabel: 'Promo Code (Optional)', promoPh: 'e.g. KHALLAAS24',
+      livePreview: 'Live Card Preview', previewNote: 'Simulated wall mockup', rule24: '24-Hour Expiry Rule', rule24Body: 'Every live ad stays for exactly 24 hours. If slots are full, it waits in the queue for that block size.',
+      instant: 'Instant publish is on', moderated: 'Ads are reviewed before going live', cancel: 'Cancel', preview: 'Preview', hidePreview: 'Hide preview', submit: 'Publish Free Ad (24 Hours)', submitting: 'Submitting…',
+      needHeadline: 'Please provide a promotional headline.', needName: 'Please enter the vendor / cart name.', needSignIn: 'Please sign in or create an account to post an ad.',
+      postedLive: 'Your ad is LIVE on the wall for 24 hours!', postedQueued: 'All {size} slots are full. Your ad is #{pos} in the waiting queue.', postedPending: 'Ad submitted! It will appear after review — track it in My Ads.',
+      postFailed: 'Could not post your ad: {err}',
+      // my ads
+      myAdsTitle: 'My Ads', myAdsEmpty: 'You have not posted any ads yet.', myAdsSignIn: 'Sign in to see the ads you have posted.',
+      stLive: 'Live', stQueued: 'Queued', stPending: 'Waiting for review', stExpired: 'Expired', stRejected: 'Not approved', stRemoved: 'Removed',
+      timeLeft: '{t} left', queuePos: 'Position #{n} in the {size} queue', submittedAt: 'Submitted {t}', withdraw: 'Withdraw', postAnother: 'Post another ad', close: 'Close',
+      withdrawTitle: 'Withdraw this ad?', withdrawBody: '"{h}" will be removed and cannot be restored.', withdrawn: 'Ad withdrawn.',
+      // admin
+      admTitle: 'Admin Moderation & Ad Queue', admSub: 'Control 24h approval, slot capacity, force expiry and the FIFO queue', admPrivate: 'Private Route', admBack: 'Back to Public Site',
+      admPolicy: 'Approval Policy:', admAuto: 'Mode: Auto-Publish (skip approval)', admManual: 'Mode: Manual Approval Required',
+      tabPending: 'Pending Approvals', tabLive: 'Live Ads Manager', tabQueue: 'Waiting Queue',
+      demoLoad: 'Load demo ads', demoClear: 'Remove demo ads',
+      admNoAccess: 'Admin access required', admNoAccessBody: 'Sign in with an admin account to moderate ads.', signIn: 'Sign in',
+      noPending: 'No submissions pending approval', noPendingBody: 'New vendor submissions will appear here for moderation.',
+      approve: 'Approve', reject: 'Reject', forceExpire: 'Force Expire', makeLive: 'Make Live', removeQueue: 'Remove from queue',
+      colSize: 'Size & Theme', colSpot: 'Restaurant / Spot', colHeadline: 'Headline', colTime: 'Time Left', colAction: 'Action',
+      activeLive: 'Active Live Ads ({n})', forceHint: 'Force expiring an ad promotes the next one in the queue', slotsWord: 'Slots',
+      queueEmpty: 'Queue is currently empty', queueEmptyBody: 'When slots for a block size are full, approved ads wait here.', waiting: '{n} waiting', noneQueued: 'No ads queued for this size.', queueSuffix: 'Queue',
+      by: 'By', tagWord: 'Tag', codeWord: 'Code',
+      cRejectT: 'Reject this ad?', cRejectB: '"{h}" will not be published. The submitter will see it as not approved.', cRejectY: 'Reject',
+      cExpireT: 'Expire this ad now?', cExpireB: '"{h}" will come down immediately and the next queued ad (if any) goes live.', cExpireY: 'Expire now',
+      cRemoveT: 'Remove from queue?', cRemoveB: '"{h}" will be removed from the waiting queue.', cRemoveY: 'Remove',
+      cDemoAddT: 'Load demo ads?', cDemoAddB: 'This adds sample ads (marked SAMPLE) to this browser only. Real ads are not touched.', cDemoAddY: 'Load demo ads',
+      cDemoDelT: 'Remove demo ads?', cDemoDelB: 'All sample ads are removed from this browser. Real ads are not touched.', cDemoDelY: 'Remove',
+      keep: 'Keep',
+      approvedLive: 'Approved! "{h}" is now LIVE.', approvedQueued: 'Approved! {size} slots are full — placed at #{pos} in the queue.', rejected: 'Rejected "{h}".',
+      expiredToast: 'Ad expired and its slot was freed.', promoted: 'Promoted "{h}" to LIVE.', removedToast: 'Removed "{h}" from the queue.',
+      modeAutoOn: 'Approval mode: auto-publish', modeManualOn: 'Approval mode: manual approval', actionFailed: 'Action failed: {err}'
+    },
+    bn: {
+      wallTitle: 'ফ্রি অ্যাড ওয়াল', wallSub: 'ঢাকার খাবারের জায়গার ফ্রি প্রচার বোর্ড • প্রতিটি বিজ্ঞাপন ২৪ ঘণ্টা চলে',
+      back: 'লাইভ ম্যাপে ফিরুন', backShort: 'ম্যাপ', post: 'ফ্রি অ্যাড দিন', postShort: 'পোস্ট', myAds: 'আমার অ্যাড',
+      all: 'সব', catDiscount: 'ডিসকাউন্ট / % ছাড়', catCombo: 'কম্বো / প্ল্যাটার', catOpening: 'গ্র্যান্ড ওপেনিং', catNight: 'রাতের / স্ট্রিট ফুড',
+      hero: 'হিরো মেগা', wide: 'ওয়াইড ব্যানার', tall: 'টল পোস্টার', square: 'স্কোয়ার কার্ড',
+      liveSlots: 'লাইভ স্লট', liveWord: 'লাইভ', queueWord: 'কিউ', loading: 'অ্যাড লোড হচ্ছে…',
+      emptyTitle: 'এই ক্যাটাগরিতে কোনো সক্রিয় অ্যাড নেই', emptyBody: '২৪ ঘণ্টার ফ্রি অ্যাড ওয়ালে আপনার কার্ট বা দোকান সবার আগে তুলে ধরুন।', emptyCta: 'এখনই ফ্রি অ্যাড দিন',
+      viewMap: 'ম্যাপে দেখুন', viewShort: 'দেখুন', mapShort: 'ম্যাপ', copyCode: 'প্রোমো কোড কপি করুন', copied: 'প্রোমো কোড কপি হয়েছে: {code}', codeIs: 'কোড: {code}',
+      sample: 'নমুনা', dhaka: 'ঢাকা', roadside: 'ঢাকার রাস্তার পাশের দোকান',
+      cardLabel: '{headline} — {spot}। ম্যাপে খুলুন',
+      formTitle: 'ফ্রি ২৪ ঘণ্টার ব্যানার অ্যাড তৈরি করুন', postingAs: 'অ্যাকাউন্ট:', signInPrompt: 'বিজ্ঞাপন (Ads) দিতে হলে একটি অ্যাকাউন্ট খুলুন বা সাইন ইন করুন। অ্যাকাউন্ট ভেরিফাই করার জন্য আপনার ইমেইলে একটি ৬-সংখ্যার OTP কোড পাঠানো হবে।',
+      selSpot: 'রেস্টুরেন্ট / রাস্তার পাশের কার্ট বেছে নিন', customSpot: '+ নিজের কার্ট / দোকানের নাম লিখুন', vendorName: 'দোকান / কার্টের নাম', vendorArea: 'এলাকা',
+      vendorNamePh: 'যেমন: বেইলি রোড খিচুড়ি', vendorAreaPh: 'যেমন: বেইলি রোড, ঢাকা',
+      chooseSize: 'ব্লকের সাইজ বেছে নিন', sizeSquare: '১x১ কার্ড', sizeSquareD: 'স্কোয়ার', sizeWide: '২x১ ব্যানার', sizeWideD: 'চওড়া স্ট্রিপ', sizeTall: '১x২ পোস্টার', sizeTallD: 'লম্বা পিলার', sizeHero: '২x২ হিরো', sizeHeroD: 'মেগা স্পটলাইট',
+      slotsFree: '{n}টি খালি', slotsFull: 'পূর্ণ • {n}টি অপেক্ষায়',
+      offerCat: 'অফারের ক্যাটাগরি', presets: 'ব্যানারের স্টাইল (৬টি থিম)', headline: 'প্রোমো হেডলাইন', headlinePh: 'যেমন: রয়্যাল কাচ্চি প্ল্যাটারে ১টি কিনলে ১টি ফ্রি',
+      subtext: 'অফারের বিবরণ', subtextPh: 'যেমন: রাত ৮টার পরে ফুল প্ল্যাটারে ফ্রি বোরহানি।',
+      tagLabel: 'হাইলাইট ব্যাজ', tagPh: 'যেমন: ৫০% ছাড়, BOGO', promoLabel: 'প্রোমো কোড (ঐচ্ছিক)', promoPh: 'যেমন: KHALLAAS24',
+      livePreview: 'লাইভ কার্ড প্রিভিউ', previewNote: 'ওয়ালের নমুনা', rule24: '২৪ ঘণ্টার মেয়াদ', rule24Body: 'প্রতিটি লাইভ অ্যাড ঠিক ২৪ ঘণ্টা থাকে। স্লট পূর্ণ থাকলে ওই সাইজের কিউতে অপেক্ষা করে।',
+      instant: 'সরাসরি পাবলিশ চালু আছে', moderated: 'লাইভ হওয়ার আগে অ্যাড রিভিউ হয়', cancel: 'বাতিল', preview: 'প্রিভিউ', hidePreview: 'প্রিভিউ লুকান', submit: 'ফ্রি অ্যাড পাবলিশ করুন (২৪ ঘণ্টা)', submitting: 'জমা হচ্ছে…',
+      needHeadline: 'একটি হেডলাইন লিখুন।', needName: 'দোকান / কার্টের নাম লিখুন।', needSignIn: 'অ্যাড দিতে সাইন ইন বা অ্যাকাউন্ট খুলুন।',
+      postedLive: 'আপনার অ্যাড ২৪ ঘণ্টার জন্য ওয়ালে লাইভ হয়েছে!', postedQueued: '{size} স্লট পূর্ণ। আপনার অ্যাড কিউতে #{pos} নম্বরে আছে।', postedPending: 'অ্যাড জমা হয়েছে! রিভিউয়ের পর দেখা যাবে — "আমার অ্যাড"-এ অবস্থা দেখুন।',
+      postFailed: 'অ্যাড দেওয়া যায়নি: {err}',
+      myAdsTitle: 'আমার অ্যাড', myAdsEmpty: 'আপনি এখনো কোনো অ্যাড দেননি।', myAdsSignIn: 'আপনার অ্যাড দেখতে সাইন ইন করুন।',
+      stLive: 'লাইভ', stQueued: 'কিউতে', stPending: 'রিভিউয়ের অপেক্ষায়', stExpired: 'মেয়াদ শেষ', stRejected: 'অনুমোদিত হয়নি', stRemoved: 'সরানো হয়েছে',
+      timeLeft: '{t} বাকি', queuePos: '{size} কিউতে #{n} নম্বরে', submittedAt: 'জমা: {t}', withdraw: 'প্রত্যাহার', postAnother: 'আরেকটি অ্যাড দিন', close: 'বন্ধ করুন',
+      withdrawTitle: 'অ্যাডটি প্রত্যাহার করবেন?', withdrawBody: '"{h}" মুছে যাবে, ফেরানো যাবে না।', withdrawn: 'অ্যাড প্রত্যাহার করা হয়েছে।',
+      admTitle: 'অ্যাডমিন মডারেশন ও অ্যাড কিউ', admSub: '২৪ ঘণ্টার অনুমোদন, স্লট ক্ষমতা, জোরপূর্বক মেয়াদ শেষ ও FIFO কিউ নিয়ন্ত্রণ', admPrivate: 'প্রাইভেট', admBack: 'পাবলিক সাইটে ফিরুন',
+      admPolicy: 'অনুমোদন নীতি:', admAuto: 'মোড: অটো-পাবলিশ (অনুমোদন ছাড়া)', admManual: 'মোড: ম্যানুয়াল অনুমোদন প্রয়োজন',
+      tabPending: 'অনুমোদনের অপেক্ষায়', tabLive: 'লাইভ অ্যাড', tabQueue: 'অপেক্ষার কিউ',
+      demoLoad: 'ডেমো অ্যাড লোড করুন', demoClear: 'ডেমো অ্যাড সরান',
+      admNoAccess: 'অ্যাডমিন অ্যাক্সেস প্রয়োজন', admNoAccessBody: 'অ্যাড মডারেট করতে অ্যাডমিন অ্যাকাউন্টে সাইন ইন করুন।', signIn: 'সাইন ইন',
+      noPending: 'অনুমোদনের অপেক্ষায় কিছু নেই', noPendingBody: 'নতুন জমা দেওয়া অ্যাড এখানে দেখা যাবে।',
+      approve: 'অনুমোদন', reject: 'বাতিল', forceExpire: 'মেয়াদ শেষ করুন', makeLive: 'লাইভ করুন', removeQueue: 'কিউ থেকে সরান',
+      colSize: 'সাইজ ও থিম', colSpot: 'রেস্টুরেন্ট / স্পট', colHeadline: 'হেডলাইন', colTime: 'বাকি সময়', colAction: 'অ্যাকশন',
+      activeLive: 'সক্রিয় লাইভ অ্যাড ({n})', forceHint: 'মেয়াদ শেষ করলে কিউয়ের পরের অ্যাড লাইভ হবে', slotsWord: 'স্লট',
+      queueEmpty: 'কিউ এখন খালি', queueEmptyBody: 'কোনো সাইজের স্লট পূর্ণ হলে অনুমোদিত অ্যাড এখানে অপেক্ষা করে।', waiting: '{n}টি অপেক্ষায়', noneQueued: 'এই সাইজে কোনো অ্যাড কিউতে নেই।', queueSuffix: 'কিউ',
+      by: 'জমা দিয়েছেন', tagWord: 'ট্যাগ', codeWord: 'কোড',
+      cRejectT: 'অ্যাডটি বাতিল করবেন?', cRejectB: '"{h}" প্রকাশ হবে না। জমাদাতা এটি "অনুমোদিত হয়নি" দেখবেন।', cRejectY: 'বাতিল করুন',
+      cExpireT: 'এখনই মেয়াদ শেষ করবেন?', cExpireB: '"{h}" এখনই নেমে যাবে এবং কিউয়ের পরের অ্যাড (থাকলে) লাইভ হবে।', cExpireY: 'এখনই শেষ করুন',
+      cRemoveT: 'কিউ থেকে সরাবেন?', cRemoveB: '"{h}" অপেক্ষার কিউ থেকে সরে যাবে।', cRemoveY: 'সরান',
+      cDemoAddT: 'ডেমো অ্যাড লোড করবেন?', cDemoAddB: 'শুধু এই ব্রাউজারে নমুনা অ্যাড (নমুনা চিহ্নিত) যোগ হবে। আসল অ্যাডে হাত পড়বে না।', cDemoAddY: 'ডেমো লোড করুন',
+      cDemoDelT: 'ডেমো অ্যাড সরাবেন?', cDemoDelB: 'এই ব্রাউজার থেকে সব নমুনা অ্যাড মুছে যাবে। আসল অ্যাডে হাত পড়বে না।', cDemoDelY: 'সরান',
+      keep: 'থাক',
+      approvedLive: 'অনুমোদিত! "{h}" এখন লাইভ।', approvedQueued: 'অনুমোদিত! {size} স্লট পূর্ণ — কিউতে #{pos} নম্বরে।', rejected: '"{h}" বাতিল করা হয়েছে।',
+      expiredToast: 'অ্যাডের মেয়াদ শেষ, স্লট খালি হয়েছে।', promoted: '"{h}" লাইভ করা হয়েছে।', removedToast: '"{h}" কিউ থেকে সরানো হয়েছে।',
+      modeAutoOn: 'অনুমোদন মোড: অটো-পাবলিশ', modeManualOn: 'অনুমোদন মোড: ম্যানুয়াল', actionFailed: 'কাজটি হয়নি: {err}'
+    }
+  };
+
+  const lang = () => (FH.i18n && FH.i18n.get && FH.i18n.get()) || 'en';
+  function t(key, vars) {
+    const dict = TR[lang()] || TR.en;
+    let s = dict[key] != null ? dict[key] : (TR.en[key] != null ? TR.en[key] : key);
+    if (vars) for (const k in vars) s = s.split('{' + k + '}').join(vars[k]);
+    return s;
+  }
+  const num = n => (FH.num ? FH.num(n) : String(n));
+  const sizeName = s => t(SIZE_KEY[s]);
+  const catLabel = c => (CAT_KEY[c] ? t(CAT_KEY[c]) : c);
+  const presetName = p => (lang() === 'bn' ? p.bn : p.name);
+
+  const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ESC_MAP[c]);
+  const toast = m => { if (FH.toast) FH.toast(m); };
+
+  /* ----------------------------------------------------------------- state */
   let liveAds = [];
   let queuedAds = [];
   let pendingAds = [];
-  let autoApproveSetting = false; // Default: Manual Approval Required
+  let autoApproveSetting = false;
+  let serverMode = false;     // true once the API answered
+  let isAdmin = false;        // only meaningful in serverMode
+  let loaded = false;         // first sync attempt finished
+  let serverQueueCounts = null;
   let activeFilter = 'All';
   let activeAdminTab = 'pending';
   let countdownInterval = null;
+  let lastExpirySync = 0;
 
-  // Helper: Format Countdown
   function formatCountdown(ms) {
     if (ms <= 0) return '00:00:00';
-    const totalSecs = Math.floor(ms / 1000);
-    const hours = Math.floor(totalSecs / 3600);
-    const mins = Math.floor((totalSecs % 3600) / 60);
-    const secs = totalSecs % 60;
-    return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    const total = Math.floor(ms / 1000);
+    const p = n => String(n).padStart(2, '0');
+    return `${p(Math.floor(total / 3600))}:${p(Math.floor((total % 3600) / 60))}:${p(total % 60)}`;
   }
 
-  // Load from Storage
   function loadState() {
     try {
       liveAds = JSON.parse(localStorage.getItem(STORAGE_KEYS.LIVE) || '[]');
@@ -65,763 +192,261 @@
       pendingAds = JSON.parse(localStorage.getItem(STORAGE_KEYS.PENDING) || '[]');
       autoApproveSetting = JSON.parse(localStorage.getItem(STORAGE_KEYS.AUTO_APPROVE) || 'false');
     } catch (e) {
-      console.error('Error loading ads from localStorage', e);
       liveAds = []; queuedAds = []; pendingAds = []; autoApproveSetting = false;
     }
-
-    if (!localStorage.getItem(STORAGE_KEYS.SEEDED) || liveAds.length === 0) {
-      seedInitialData();
-    }
+    // Older builds auto-seeded invented "ad-seed-*" promotions. Drop them; real ads are kept.
+    const notLegacy = a => a && !String(a.id || '').startsWith('ad-seed-');
+    liveAds = liveAds.filter(notLegacy);
+    queuedAds = queuedAds.filter(notLegacy);
+    pendingAds = pendingAds.filter(notLegacy);
+    saveState();
   }
 
-  // Save to Storage
+  // Local (offline) persistence only. Server data is never written to localStorage.
   function saveState() {
+    if (serverMode) return;
     try {
       localStorage.setItem(STORAGE_KEYS.LIVE, JSON.stringify(liveAds));
       localStorage.setItem(STORAGE_KEYS.QUEUE, JSON.stringify(queuedAds));
       localStorage.setItem(STORAGE_KEYS.PENDING, JSON.stringify(pendingAds));
       localStorage.setItem(STORAGE_KEYS.AUTO_APPROVE, JSON.stringify(autoApproveSetting));
-    } catch (e) {
-      console.error('Error saving ads to localStorage', e);
-    }
+    } catch (e) { /* storage full / disabled */ }
   }
 
-  // Initial Seed Data
-  function seedInitialData() {
+  const findAd = id => liveAds.find(a => a.id === id) || queuedAds.find(a => a.id === id) || pendingAds.find(a => a.id === id);
+  const hasDemo = () => [...liveAds, ...queuedAds, ...pendingAds].some(a => a.demo);
+
+  /* ------------------------------------------------------------- demo data */
+  // [size, preset, category, spot, area, headline, subtext, tag, code, hoursLeft]
+  const DEMO_LIVE = [
+    ['2x2', 'gold', 'Combo / Platter', 'Old Dhaka Kacchi House', 'Nazira Bazar, Old Dhaka', 'Royal Kacchi Platter with Clay Pot Borhani', 'Slow-cooked mutton kacchi feast with double potatoes and 2 chilled borhanis.', '40% OFF', 'ROYAL40', 19],
+    ['2x2', 'neon', 'Late Night / Street Food', 'Skyline Rooftop Grill', 'Gulshan 2, Dhaka', 'Midnight Charcoal BBQ & Acoustic Lounge', 'Unlimited grilled chicken wings and live charcoal kebab till 2:00 AM.', 'MIDNIGHT BBQ', 'SKYLINE24', 21],
+    ['2x1', 'deshi', 'Late Night / Street Food', 'Lakeside Fuchka Cart', 'Dhanmondi Lake', 'Unlimited Spicy Tetul Fuchka Refills', '4 tamarind dips with grated egg. Free refills on spicy tok!', '৳99 ONLY', 'FUCHKA99', 16],
+    ['2x1', 'emerald', 'Discount / % Off', 'Banani Thai Garden', 'Road 11, Banani', 'Buy 1 Get 1 Spicy Tom Yum Soup Bowl', 'Lemongrass, jumbo prawns and fresh lime chili broth.', 'BOGO FREE', 'TOMYUM', 13],
+    ['2x1', 'fire', 'Discount / % Off', 'Mohammadpur Kabab Hub', 'Town Hall Market', 'Hot Butter Naan + Seekh Kabab Combo', 'Clay tandoor naan with beef seekh and mint raita.', '25% OFF', 'KABAB25', 10],
+    ['1x2', 'deshi', 'Late Night / Street Food', 'Bakarkhani Heritage', 'Lalbagh, Old Dhaka', 'Authentic Crispy Ghee Bakarkhani', 'Handcrafted layered pastry served warm with malai tea.', 'HERITAGE', 'BAKAR', 17],
+    ['1x2', 'crimson', 'Discount / % Off', 'Khilgaon Pizza Cart', 'Taltola, Khilgaon', 'Artisan Wood-Fired Slice Rush', 'Double pepperoni and mozzarella with garlic dip.', '30% OFF', 'PIZZAFUN', 6],
+    ['1x1', 'gold', 'Combo / Platter', 'Old Dhaka Kacchi', 'Old Dhaka', 'Extra Mutton Boti Addon', 'Add extra spicy mutton pieces for ৳99', 'ADDON ৳99', '', 20],
+    ['1x1', 'deshi', 'Late Night / Street Food', 'Lakeside Fuchka', 'Dhanmondi', 'Special Doi Fuchka Plate', 'Sweet curd, tamarind and chili crunch', 'TOP RATED', 'DOI10', 15],
+    ['1x1', 'fire', 'Discount / % Off', 'Uttara Burger Hub', 'Sector 3, Uttara', 'Smash Beef Cheeseburger', 'Double beef patty with secret sauce', '20% OFF', 'SMASH20', 18],
+    ['1x1', 'neon', 'Late Night / Street Food', 'Gulshan Shawarma', 'Gulshan 1', 'Jumbo Chicken Shawarma', 'Pickles and garlic toum', 'BOGO', 'TOUM', 9],
+    ['1x1', 'emerald', 'Combo / Platter', 'Dhaka Momos Cart', 'Banani', 'Steamed Darjeeling Momos', 'Fiery chili dip & clear veg broth', '12 PCS ৳150', '', 14],
+    ['1x1', 'deshi', 'Grand Opening', 'Bashundhara Dosa Point', 'Gate 2, Bashundhara', 'Crispy Butter Masala Dosa', 'Coconut chutney and piping sambar', 'NEW OPENING', 'DOSA', 23]
+  ];
+  const DEMO_QUEUE = [
+    ['2x1', 'neon', 'Late Night / Street Food', 'Gulshan Shawarma Express', 'Gulshan 2, Dhaka', 'Lebanese Cheesy Shawarma Roll', 'Charcoal grilled chicken with mozzarella pull.', 'BUY 1 GET 1', 'SHAWARMA'],
+    ['1x1', 'crimson', 'Grand Opening', 'Dhanmondi Ice Cream Cart', 'Dhanmondi 8/A', 'Rolled Ice Cream Rolls', 'Fresh fruit rolls on frozen grill plate', 'NEW', 'ROLLS']
+  ];
+  const DEMO_PENDING = [
+    ['2x1', 'emerald', 'Combo / Platter', 'Banani Thai Garden', 'Road 11, Banani', 'Weekend Thai BBQ Platter Special', 'Satay skewers, prawn pad thai and Thai iced tea.', '35% OFF', 'THAIBBQ'],
+    ['1x1', 'fire', 'Late Night / Street Food', 'Khilgaon Naga Wings Hub', 'Taltola, Khilgaon', 'Ghost Pepper Naga Wings Challenge', 'Sylheti naga morich wings. Can you finish 6?', 'SPICY HIT', 'NAGA99']
+  ];
+
+  function demoAd(row, status, i, now) {
+    const [blockSize, preset, category, spotName, spotArea, headline, subtext, highlightTag, promoCode, hours] = row;
+    const ad = {
+      id: `demo-${status.toLowerCase()}-${i}`, demo: true, spotId: null, spotName, spotArea, blockSize, category, preset,
+      headline, subtext, highlightTag, promoCode: promoCode || null, status,
+      submittedAt: now - (i + 1) * 20 * 60000, approvedAt: null, queuedAt: null, expiresAt: null
+    };
+    if (status === 'LIVE') { ad.approvedAt = ad.submittedAt; ad.expiresAt = now + hours * 3600000; }
+    if (status === 'QUEUED') { ad.approvedAt = ad.submittedAt; ad.queuedAt = ad.submittedAt; }
+    return ad;
+  }
+
+  function loadDemoAds() {
     const now = Date.now();
-    const h = 3600 * 1000;
-
-    // 2x2 Hero Mega (2 Live, 1 Queued)
-    liveAds = [
-      {
-        id: 'ad-seed-2x2-1',
-        spotId: 's1',
-        spotName: 'Old Dhaka Kacchi House',
-        spotArea: 'Nazira Bazar, Old Dhaka',
-        blockSize: '2x2',
-        category: 'Combo / Platter',
-        preset: 'gold',
-        headline: 'Royal Kacchi Platter with Clay Pot Borhani',
-        subtext: 'Get 40% OFF on our slow-cooked mutton kacchi feast platter with double potatoes and 2 complimentary clay-cup chilled borhanis.',
-        highlightTag: '40% OFF',
-        promoCode: 'ROYAL40',
-        status: 'LIVE',
-        submittedAt: now - 5 * h,
-        approvedAt: now - 5 * h,
-        expiresAt: now + 19 * h
-      },
-      {
-        id: 'ad-seed-2x2-2',
-        spotId: 's2',
-        spotName: 'Skyline Rooftop Grill',
-        spotArea: 'Gulshan 2 Lakeview, Dhaka',
-        blockSize: '2x2',
-        category: 'Late Night / Street Food',
-        preset: 'neon',
-        headline: 'Midnight Charcoal BBQ & Acoustic Lounge',
-        subtext: 'Panoramic 360° Gulshan lake night views! Unlimited spiced grilled chicken wings and live charcoal kebab grills till 2:00 AM.',
-        highlightTag: 'MIDNIGHT BBQ',
-        promoCode: 'SKYLINE24',
-        status: 'LIVE',
-        submittedAt: now - 3 * h,
-        approvedAt: now - 3 * h,
-        expiresAt: now + 21 * h
-      },
-
-      // 2x1 Wide Banner (5 Live, 1 Queued)
-      {
-        id: 'ad-seed-2x1-1',
-        spotId: 's3',
-        spotName: 'Lakeside Fuchka Cart',
-        spotArea: 'Dhanmondi Lake Walkway',
-        blockSize: '2x1',
-        category: 'Late Night / Street Food',
-        preset: 'deshi',
-        headline: 'Unlimited Spicy Tetul Fuchka Refills',
-        subtext: '4 custom tamarind dips with grated boiled egg. Free refills on spicy tok!',
-        highlightTag: '৳99 ONLY',
-        promoCode: 'FUCHKA99',
-        status: 'LIVE',
-        submittedAt: now - 8 * h,
-        approvedAt: now - 8 * h,
-        expiresAt: now + 16 * h
-      },
-      {
-        id: 'ad-seed-2x1-2',
-        spotId: 's4',
-        spotName: 'Banani Thai Garden',
-        spotArea: 'Road 11, Banani',
-        blockSize: '2x1',
-        category: 'Discount / % Off',
-        preset: 'emerald',
-        headline: 'Buy 1 Get 1 Spicy Tom Yum Soup Bowl',
-        subtext: 'Authentic Thai lemongrass, jumbo prawns, and fresh lime chili broth.',
-        highlightTag: 'BOGO FREE',
-        promoCode: 'TOMYUM',
-        status: 'LIVE',
-        submittedAt: now - 11 * h,
-        approvedAt: now - 11 * h,
-        expiresAt: now + 13 * h
-      },
-      {
-        id: 'ad-seed-2x1-3',
-        spotId: 's5',
-        spotName: 'Mohammadpur Kabab Hub',
-        spotArea: 'Town Hall Market, Mohammadpur',
-        blockSize: '2x1',
-        category: 'Discount / % Off',
-        preset: 'fire',
-        headline: 'Hot Butter Naan + Seekh Kabab Combo',
-        subtext: 'Fresh clay tandoor naan with succulent beef seekh and mint yogurt raita.',
-        highlightTag: '25% OFF',
-        promoCode: 'KABAB25',
-        status: 'LIVE',
-        submittedAt: now - 14 * h,
-        approvedAt: now - 14 * h,
-        expiresAt: now + 10 * h
-      },
-      {
-        id: 'ad-seed-2x1-4',
-        spotId: null,
-        spotName: 'Dhanmondi Waffle Cart',
-        spotArea: 'Dhanmondi 27, Dhaka',
-        blockSize: '2x1',
-        category: 'Combo / Platter',
-        preset: 'crimson',
-        headline: 'Belgian Chocolate & Nutella Waffle Blast',
-        subtext: 'Double Nutella drizzle with toasted hazelnuts and vanilla ice cream scoop.',
-        highlightTag: 'COMBO ৳199',
-        promoCode: 'WAFFLE24',
-        status: 'LIVE',
-        submittedAt: now - 16 * h,
-        approvedAt: now - 16 * h,
-        expiresAt: now + 8 * h
-      },
-      {
-        id: 'ad-seed-2x1-5',
-        spotId: null,
-        spotName: 'Bailey Road Khichuri Corner',
-        spotArea: 'Bailey Road, Dhaka',
-        blockSize: '2x1',
-        category: 'Late Night / Street Food',
-        preset: 'gold',
-        headline: 'Piping Hot Beef Bhuna Khichuri Platter',
-        subtext: 'Ghee-tossed fragrant bhuna khichuri with spicy beef chunk and fried eggplant.',
-        highlightTag: 'STREET HIT',
-        promoCode: 'KHICHURI',
-        status: 'LIVE',
-        submittedAt: now - 2 * h,
-        approvedAt: now - 2 * h,
-        expiresAt: now + 22 * h
-      },
-
-      // 1x2 Tall Poster (3 Live, 1 Queued)
-      {
-        id: 'ad-seed-1x2-1',
-        spotId: null,
-        spotName: 'Bakarkhani Heritage',
-        spotArea: 'Lalbagh, Old Dhaka',
-        blockSize: '1x2',
-        category: 'Late Night / Street Food',
-        preset: 'deshi',
-        headline: 'Authentic Crispy Ghee Bakarkhani',
-        subtext: 'Handcrafted old dhaka layered flaky pastry served warm with sweetened malai tea.',
-        highlightTag: 'HERITAGE',
-        promoCode: 'BAKAR',
-        status: 'LIVE',
-        submittedAt: now - 7 * h,
-        approvedAt: now - 7 * h,
-        expiresAt: now + 17 * h
-      },
-      {
-        id: 'ad-seed-1x2-2',
-        spotId: null,
-        spotName: 'Mirpur Matka Chai',
-        spotArea: 'Mirpur 10 Circle',
-        blockSize: '1x2',
-        category: 'Late Night / Street Food',
-        preset: 'fire',
-        headline: 'Smoky Clay-Cup Tandoori Cha',
-        subtext: 'Flavored with cardamom, saffron, and slow-boiled creamy cow milk.',
-        highlightTag: '৳25 ONLY',
-        promoCode: null,
-        status: 'LIVE',
-        submittedAt: now - 12 * h,
-        approvedAt: now - 12 * h,
-        expiresAt: now + 12 * h
-      },
-      {
-        id: 'ad-seed-1x2-3',
-        spotId: null,
-        spotName: 'Khilgaon Pizza Cart',
-        spotArea: 'Taltola, Khilgaon',
-        blockSize: '1x2',
-        category: 'Discount / % Off',
-        preset: 'crimson',
-        headline: 'Artisan Wood-Fired Slice Rush',
-        subtext: 'Double pepperoni and mozzarella cheese pull with garlic dip.',
-        highlightTag: '30% OFF',
-        promoCode: 'PIZZAFUN',
-        status: 'LIVE',
-        submittedAt: now - 18 * h,
-        approvedAt: now - 18 * h,
-        expiresAt: now + 6 * h
-      },
-
-      // 1x1 Square Card (12 Live, 3 Queued)
-      {
-        id: 'ad-seed-1x1-1', spotId: 's1', spotName: 'Old Dhaka Kacchi', spotArea: 'Old Dhaka',
-        blockSize: '1x1', category: 'Combo / Platter', preset: 'gold',
-        headline: 'Extra Mutton Boti Addon', subtext: 'Add extra spicy mutton pieces for ৳99',
-        highlightTag: 'ADDON ৳99', promoCode: null, status: 'LIVE',
-        submittedAt: now - 4 * h, approvedAt: now - 4 * h, expiresAt: now + 20 * h
-      },
-      {
-        id: 'ad-seed-1x1-2', spotId: 's3', spotName: 'Lakeside Fuchka', spotArea: 'Dhanmondi',
-        blockSize: '1x1', category: 'Late Night / Street Food', preset: 'deshi',
-        headline: 'Special Doi Fuchka Plate', subtext: 'Sweet curd, tamarind, and chili crunch',
-        highlightTag: 'TOP RATED', promoCode: 'DOI10', status: 'LIVE',
-        submittedAt: now - 9 * h, approvedAt: now - 9 * h, expiresAt: now + 15 * h
-      },
-      {
-        id: 'ad-seed-1x1-3', spotId: null, spotName: 'Uttara Burger Hub', spotArea: 'Sector 3, Uttara',
-        blockSize: '1x1', category: 'Discount / % Off', preset: 'fire',
-        headline: 'Smash Beef Cheeseburger', subtext: 'Double beef patty with secret sauce',
-        highlightTag: '20% OFF', promoCode: 'SMASH20', status: 'LIVE',
-        submittedAt: now - 6 * h, approvedAt: now - 6 * h, expiresAt: now + 18 * h
-      },
-      {
-        id: 'ad-seed-1x1-4', spotId: null, spotName: 'Gulshan Shawarma', spotArea: 'Gulshan 1',
-        blockSize: '1x1', category: 'Late Night / Street Food', preset: 'neon',
-        headline: 'Jumbo Chicken Shawarma', subtext: 'Pickles and authentic Lebanese garlic toum',
-        highlightTag: 'BOGO', promoCode: 'TOUM', status: 'LIVE',
-        submittedAt: now - 15 * h, approvedAt: now - 15 * h, expiresAt: now + 9 * h
-      },
-      {
-        id: 'ad-seed-1x1-5', spotId: null, spotName: 'Dhaka Momos Cart', spotArea: 'Banani',
-        blockSize: '1x1', category: 'Combo / Platter', preset: 'emerald',
-        headline: 'Steamed Darjeeling Momos', subtext: 'Fiery chili dip & clear vegetable broth',
-        highlightTag: '12 PCS ৳150', promoCode: null, status: 'LIVE',
-        submittedAt: now - 10 * h, approvedAt: now - 10 * h, expiresAt: now + 14 * h
-      },
-      {
-        id: 'ad-seed-1x1-6', spotId: null, spotName: 'Bashundhara Dosa Point', spotArea: 'Gate 2, Bashundhara',
-        blockSize: '1x1', category: 'Grand Opening', preset: 'deshi',
-        headline: 'Crispy Butter Masala Dosa', subtext: 'Coconut chutney and spicy piping sambar',
-        highlightTag: 'NEW OPENING', promoCode: 'DOSA', status: 'LIVE',
-        submittedAt: now - 1 * h, approvedAt: now - 1 * h, expiresAt: now + 23 * h
-      },
-      {
-        id: 'ad-seed-1x1-7', spotId: null, spotName: 'Baily Shingara Stall', spotArea: 'Bailey Road',
-        blockSize: '1x1', category: 'Late Night / Street Food', preset: 'fire',
-        headline: 'Kolija Shingara Trio', subtext: 'Crispy crust filled with spiced liver and potato',
-        highlightTag: '৳30 ONLY', promoCode: null, status: 'LIVE',
-        submittedAt: now - 13 * h, approvedAt: now - 13 * h, expiresAt: now + 11 * h
-      },
-      {
-        id: 'ad-seed-1x1-8', spotId: null, spotName: 'Jatra Chotpoti Corner', spotArea: 'Shahbagh',
-        blockSize: '1x1', category: 'Late Night / Street Food', preset: 'crimson',
-        headline: 'Special Spicy Chotpoti', subtext: 'Extra egg & green chili crunch topping',
-        highlightTag: 'CHILI BLAST', promoCode: null, status: 'LIVE',
-        submittedAt: now - 17 * h, approvedAt: now - 17 * h, expiresAt: now + 7 * h
-      },
-      {
-        id: 'ad-seed-1x1-9', spotId: null, spotName: 'Mohakhali Faluda Bar', spotArea: 'Wireless Gate',
-        blockSize: '1x1', category: 'Combo / Platter', preset: 'emerald',
-        headline: 'Royal Kulfi Shahi Faluda', subtext: 'Topped with rabri, jelly, and dry fruits',
-        highlightTag: '৳120 ONLY', promoCode: 'FALUDA', status: 'LIVE',
-        submittedAt: now - 8 * h, approvedAt: now - 8 * h, expiresAt: now + 16 * h
-      },
-      {
-        id: 'ad-seed-1x1-10', spotId: null, spotName: 'Rampura Halim Ghar', spotArea: 'BTV Road, Rampura',
-        blockSize: '1x1', category: 'Late Night / Street Food', preset: 'gold',
-        headline: 'Mutton Shahi Haleem Bowl', subtext: 'Slow-simmered lentils and shredded meat',
-        highlightTag: 'WINTER HIT', promoCode: 'HALEEM', status: 'LIVE',
-        submittedAt: now - 19 * h, approvedAt: now - 19 * h, expiresAt: now + 5 * h
-      },
-      {
-        id: 'ad-seed-1x1-11', spotId: null, spotName: 'Lalbagh Lassi Cart', spotArea: 'Lalbagh Fort',
-        blockSize: '1x1', category: 'Discount / % Off', preset: 'deshi',
-        headline: 'Thick Malai Sweet Lassi', subtext: 'Traditional earthen bowl thick sour curd',
-        highlightTag: '15% OFF', promoCode: 'LASSI15', status: 'LIVE',
-        submittedAt: now - 21 * h, approvedAt: now - 21 * h, expiresAt: now + 3 * h
-      },
-      {
-        id: 'ad-seed-1x1-12', spotId: null, spotName: 'Panthapath Crepe Cart', spotArea: 'Panthapath',
-        blockSize: '1x1', category: 'Grand Opening', preset: 'neon',
-        headline: 'French Crepe with Berries', subtext: 'Fresh strawberries, dark chocolate swirl',
-        highlightTag: 'NEW SPOT', promoCode: 'CREPE', status: 'LIVE',
-        submittedAt: now - 22 * h, approvedAt: now - 22 * h, expiresAt: now + 2 * h
-      }
-    ];
-
-    // Queued Ads (FIFO waiting for slots)
-    queuedAds = [
-      {
-        id: 'ad-seed-q-2x2',
-        spotId: 's5',
-        spotName: 'Mohammadpur Kabab Hub',
-        spotArea: 'Mohammadpur Town Hall',
-        blockSize: '2x2',
-        category: 'Combo / Platter',
-        preset: 'fire',
-        headline: 'Grand Charcoal Platter for Four',
-        subtext: '4 mutton seekh, 4 reshmi boti, 4 garlic naans, salad, and soft drinks. Best grill deal in town!',
-        highlightTag: 'MEGA COMBO',
-        promoCode: 'HUB4',
-        status: 'QUEUED',
-        submittedAt: now - 2 * h,
-        approvedAt: now - 2 * h,
-        queuedAt: now - 2 * h,
-        expiresAt: null
-      },
-      {
-        id: 'ad-seed-q-2x1',
-        spotId: null,
-        spotName: 'Gulshan Shawarma Express',
-        spotArea: 'Gulshan 2, Dhaka',
-        blockSize: '2x1',
-        category: 'Late Night / Street Food',
-        preset: 'neon',
-        headline: 'Lebanese Cheesy Shawarma Roll',
-        subtext: 'Charcoal grilled chicken with mozzarella cheese pull and spicy garlic aioli dip.',
-        highlightTag: 'BUY 1 GET 1',
-        promoCode: 'SHAWARMA',
-        status: 'QUEUED',
-        submittedAt: now - 3 * h,
-        approvedAt: now - 3 * h,
-        queuedAt: now - 3 * h,
-        expiresAt: null
-      },
-      {
-        id: 'ad-seed-q-1x2',
-        spotId: null,
-        spotName: 'Uttara Monster Burgers',
-        spotArea: 'Sector 7, Uttara',
-        blockSize: '1x2',
-        category: 'Discount / % Off',
-        preset: 'emerald',
-        headline: 'Triple Cheesy Smash Burger',
-        subtext: 'Triple smashed beef patties, cheddar slices, caramelized onions and spicy jalapenos.',
-        highlightTag: '30% OFF',
-        promoCode: 'TRIPLE30',
-        status: 'QUEUED',
-        submittedAt: now - 4 * h,
-        approvedAt: now - 4 * h,
-        queuedAt: now - 4 * h,
-        expiresAt: null
-      },
-      {
-        id: 'ad-seed-q-1x1-1',
-        spotId: null,
-        spotName: 'Dhanmondi Ice Cream Cart',
-        spotArea: 'Dhanmondi 8/A',
-        blockSize: '1x1',
-        category: 'Grand Opening',
-        preset: 'crimson',
-        headline: 'Rolled Ice Cream Rolls',
-        subtext: 'Fresh fruit rolls on frozen grill plate',
-        highlightTag: 'NEW',
-        promoCode: 'ROLLS',
-        status: 'QUEUED',
-        submittedAt: now - 1 * h,
-        approvedAt: now - 1 * h,
-        queuedAt: now - 1 * h,
-        expiresAt: null
-      },
-      {
-        id: 'ad-seed-q-1x1-2',
-        spotId: null,
-        spotName: 'Banani Boba Cart',
-        spotArea: 'Road 11, Banani',
-        blockSize: '1x1',
-        category: 'Discount / % Off',
-        preset: 'neon',
-        headline: 'Brown Sugar Milk Boba',
-        subtext: 'Chewy warm tapioca pearls with fresh cream',
-        highlightTag: '20% OFF',
-        promoCode: 'BOBA20',
-        status: 'QUEUED',
-        submittedAt: now - 30 * 60 * 1000,
-        approvedAt: now - 30 * 60 * 1000,
-        queuedAt: now - 30 * 60 * 1000,
-        expiresAt: null
-      },
-      {
-        id: 'ad-seed-q-1x1-3',
-        spotId: null,
-        spotName: 'Tejgaon Egg Chop Stall',
-        spotArea: 'Tejgaon Link Road',
-        blockSize: '1x1',
-        category: 'Late Night / Street Food',
-        preset: 'deshi',
-        headline: 'Crispy Dimer Chop Duo',
-        subtext: 'Potato crust filled with spicy whole egg',
-        highlightTag: '৳20 ONLY',
-        promoCode: null,
-        status: 'QUEUED',
-        submittedAt: now - 15 * 60 * 1000,
-        approvedAt: now - 15 * 60 * 1000,
-        queuedAt: now - 15 * 60 * 1000,
-        expiresAt: null
-      }
-    ];
-
-    // Pending Approvals (Waiting for Admin Review)
-    pendingAds = [
-      {
-        id: 'ad-seed-p-1',
-        spotId: 's4',
-        spotName: 'Banani Thai Garden',
-        spotArea: 'Road 11, Banani',
-        blockSize: '2x1',
-        category: 'Combo / Platter',
-        preset: 'emerald',
-        headline: 'Weekend Thai BBQ Platter Special',
-        subtext: 'Grilled satay skewers, prawn pad thai, and chilled Thai iced tea at 35% discount.',
-        highlightTag: '35% OFF',
-        promoCode: 'THAIBBQ',
-        status: 'PENDING_APPROVAL',
-        submittedAt: now - 10 * 60 * 1000,
-        approvedAt: null,
-        queuedAt: null,
-        expiresAt: null
-      },
-      {
-        id: 'ad-seed-p-2',
-        spotId: null,
-        spotName: 'Khilgaon Naga Wings Hub',
-        spotArea: 'Taltola Market, Khilgaon',
-        blockSize: '1x1',
-        category: 'Late Night / Street Food',
-        preset: 'fire',
-        headline: 'Ghost Pepper Naga Wings Challenge',
-        subtext: 'Finest Sylheti naga morich glazed crispy wings. Can you finish 6 wings?',
-        highlightTag: 'SPICY HIT',
-        promoCode: 'NAGA99',
-        status: 'PENDING_APPROVAL',
-        submittedAt: now - 25 * 60 * 1000,
-        approvedAt: null,
-        queuedAt: null,
-        expiresAt: null
-      },
-      {
-        id: 'ad-seed-p-3',
-        spotId: null,
-        spotName: 'Chawkbazar Shahi Faluda',
-        spotArea: 'Chawkbazar, Old Dhaka',
-        blockSize: '1x2',
-        category: 'Grand Opening',
-        preset: 'gold',
-        headline: 'Grand Opening: Heritage Shahi Faluda',
-        subtext: 'Celebrating 50 years of traditional Dhaka faluda with pistachios, saffron syrup, and malai.',
-        highlightTag: '50 YRS',
-        promoCode: 'CHAWK50',
-        status: 'PENDING_APPROVAL',
-        submittedAt: now - 45 * 60 * 1000,
-        approvedAt: null,
-        queuedAt: null,
-        expiresAt: null
-      }
-    ];
-
-    localStorage.setItem(STORAGE_KEYS.SEEDED, 'true');
+    DEMO_LIVE.forEach((r, i) => liveAds.push(demoAd(r, 'LIVE', i, now)));
+    DEMO_QUEUE.forEach((r, i) => queuedAds.push(demoAd(r, 'QUEUED', i, now)));
+    DEMO_PENDING.forEach((r, i) => pendingAds.push(demoAd(r, 'PENDING_APPROVAL', i, now)));
     saveState();
+    renderAll();
   }
 
-  // Rotation Engine: Check Expirations & Promote Oldest from Queue (FIFO)
+  function clearDemoAds() {
+    liveAds = liveAds.filter(a => !a.demo);
+    queuedAds = queuedAds.filter(a => !a.demo);
+    pendingAds = pendingAds.filter(a => !a.demo);
+    saveState();
+    renderAll();
+  }
+
+  /* --------------------------------------------------------- server syncing */
+  function syncRemoteAds() {
+    if (!FH.db || typeof FH.db.listAds !== 'function') { loaded = true; renderAll(); return Promise.resolve(); }
+    return FH.db.listAds().then(res => {
+      if (!res || !Array.isArray(res.ads)) throw new Error('bad response');
+      serverMode = true;
+      isAdmin = !!res.isAdmin;
+      autoApproveSetting = !!res.autoApprove;
+      serverQueueCounts = res.queueCounts || null;
+      liveAds = res.ads.filter(a => a.status === 'LIVE');
+      queuedAds = res.ads.filter(a => a.status === 'QUEUED');
+      pendingAds = res.ads.filter(a => a.status === 'PENDING_APPROVAL');
+    }).catch(err => {
+      if (serverMode) console.warn('[FH.adWall] Sync failed, keeping last server state:', err);
+      else console.info('[FH.adWall] API offline — using local-only mode');
+    }).then(() => { loaded = true; renderAll(); });
+  }
+
+  /* ---------------------------------------------------------- expiry timers */
   function checkExpirations() {
     const now = Date.now();
-    let stateChanged = false;
-    const expiredList = [];
-
-    // Filter out expired ads
-    const stillLive = [];
-    for (const ad of liveAds) {
-      if (ad.expiresAt && now >= ad.expiresAt) {
-        expiredList.push(ad);
+    if (serverMode) {
+      // The server owns expiry; we only ask it for the fresh wall when a countdown hits zero.
+      if (liveAds.some(a => a.expiresAt && now >= a.expiresAt) && now - lastExpirySync > 5000) {
+        lastExpirySync = now;
+        syncRemoteAds();
       } else {
-        stillLive.push(ad);
+        updateLiveTimers();
       }
-    }
-
-    if (expiredList.length > 0) {
-      liveAds = stillLive;
-      stateChanged = true;
-
-      // For each expired ad, find the oldest queued ad matching the exact blockSize
-      expiredList.forEach(expiredAd => {
-        const queueIdx = queuedAds.findIndex(q => q.blockSize === expiredAd.blockSize);
-        if (queueIdx !== -1) {
-          const promoted = queuedAds.splice(queueIdx, 1)[0];
-          promoted.status = 'LIVE';
-          promoted.approvedAt = now;
-          promoted.expiresAt = now + 24 * 3600 * 1000;
-          liveAds.push(promoted);
-          if (FH.toast) {
-            FH.toast(`⏰ 24h expired: Promoted "${promoted.headline}" (${promoted.blockSize}) to Live Wall!`);
-          }
-        } else {
-          if (FH.toast) {
-            FH.toast(`⏰ Ad "${expiredAd.headline}" (${expiredAd.blockSize}) expired and freed up a slot.`);
-          }
-        }
-      });
-
-      saveState();
-      renderWall();
-      renderAdmin();
-    } else {
-      // Just update countdown labels in the DOM efficiently
-      updateLiveTimers();
-    }
-  }
-
-  // Update live timer badges in place without re-rendering whole grid
-  function updateLiveTimers() {
-    const now = Date.now();
-    const badges = document.querySelectorAll('[data-ad-timer-id]');
-    badges.forEach(badge => {
-      const adId = badge.getAttribute('data-ad-timer-id');
-      const ad = liveAds.find(a => a.id === adId);
-      if (ad && ad.expiresAt) {
-        const rem = ad.expiresAt - now;
-        badge.innerHTML = `<i class="fa-regular fa-clock"></i> ${formatCountdown(rem)}`;
-      }
-    });
-
-    // Also update in Admin panel if visible
-    const adminBadges = document.querySelectorAll('[data-admin-timer-id]');
-    adminBadges.forEach(badge => {
-      const adId = badge.getAttribute('data-admin-timer-id');
-      const ad = liveAds.find(a => a.id === adId);
-      if (ad && ad.expiresAt) {
-        const rem = ad.expiresAt - now;
-        badge.textContent = formatCountdown(rem);
-      }
-    });
-  }
-
-  // Fast-Forward Demo Trigger: Expire nearest ad by 24h to demonstrate rotation immediately
-  function fastForwardExpiry() {
-    if (liveAds.length === 0) {
-      if (FH.toast) FH.toast('No active live ads to expire.');
       return;
     }
 
-    // Find live ad with lowest expiresAt
-    let target = liveAds[0];
-    for (let i = 1; i < liveAds.length; i++) {
-      if (liveAds[i].expiresAt < target.expiresAt) {
-        target = liveAds[i];
+    const expired = liveAds.filter(a => a.expiresAt && now >= a.expiresAt);
+    if (!expired.length) { updateLiveTimers(); return; }
+    liveAds = liveAds.filter(a => !expired.includes(a));
+    expired.forEach(ad => {
+      const qi = queuedAds.findIndex(q => q.blockSize === ad.blockSize);
+      if (qi !== -1) {
+        const promoted = queuedAds.splice(qi, 1)[0];
+        promoted.status = 'LIVE';
+        promoted.approvedAt = now;
+        promoted.expiresAt = now + TTL;
+        liveAds.push(promoted);
       }
-    }
-
-    // Expire it now
-    target.expiresAt = Date.now() - 1000;
-    if (FH.toast) {
-      FH.toast(`Expiring "${target.headline}" (${target.blockSize})...`);
-    }
-    checkExpirations();
+    });
+    saveState();
+    renderAll();
   }
 
-  // Top Summary Bar Data
+  function updateLiveTimers() {
+    const now = Date.now();
+    document.querySelectorAll('[data-ad-timer-id]').forEach(el => {
+      const ad = liveAds.find(a => a.id === el.getAttribute('data-ad-timer-id'));
+      if (ad && ad.expiresAt) el.lastChild.textContent = ' ' + formatCountdown(ad.expiresAt - now);
+    });
+    document.querySelectorAll('[data-admin-timer-id]').forEach(el => {
+      const ad = liveAds.find(a => a.id === el.getAttribute('data-admin-timer-id'));
+      if (ad && ad.expiresAt) el.textContent = formatCountdown(ad.expiresAt - now);
+    });
+    document.querySelectorAll('[data-my-timer-id]').forEach(el => {
+      const ad = liveAds.find(a => a.id === el.getAttribute('data-my-timer-id'));
+      if (ad && ad.expiresAt) el.textContent = t('timeLeft', { t: formatCountdown(ad.expiresAt - now) });
+    });
+  }
+
   function getOccupancyData() {
-    const counts = {
-      '2x2': { live: 0, queue: 0, max: LIMITS['2x2'] },
-      '2x1': { live: 0, queue: 0, max: LIMITS['2x1'] },
-      '1x2': { live: 0, queue: 0, max: LIMITS['1x2'] },
-      '1x1': { live: 0, queue: 0, max: LIMITS['1x1'] }
-    };
-
-    liveAds.forEach(a => {
-      if (counts[a.blockSize]) counts[a.blockSize].live++;
-    });
-
-    queuedAds.forEach(a => {
-      if (counts[a.blockSize]) counts[a.blockSize].queue++;
-    });
-
-    const totalLive = liveAds.length;
-    return { counts, totalLive };
+    const counts = {};
+    SIZES.forEach(s => { counts[s] = { live: 0, queue: 0, max: LIMITS[s] }; });
+    liveAds.forEach(a => { if (counts[a.blockSize]) counts[a.blockSize].live++; });
+    if (serverMode && !isAdmin && serverQueueCounts) {
+      SIZES.forEach(s => { counts[s].queue = serverQueueCounts[s] || 0; });
+    } else {
+      queuedAds.forEach(a => { if (counts[a.blockSize]) counts[a.blockSize].queue++; });
+    }
+    return { counts, totalLive: liveAds.length };
   }
 
-  // Render Bento Ad Card HTML
-  function renderAdCard(ad) {
-    const isHero = ad.blockSize === '2x2';
-    const isWide = ad.blockSize === '2x1';
-    const isTall = ad.blockSize === '1x2';
-    const isSquare = ad.blockSize === '1x1';
+  /* ------------------------------------------------------------- card render */
+  const sampleFlag = ad => (ad.demo ? `<span class="ad-sample-flag">${esc(t('sample'))}</span>` : '');
+  const timerBadge = (ad, withIcon, extra = '') => `
+    <span class="ad-timer-badge ${extra}" ${ad.id && !ad._preview ? `data-ad-timer-id="${esc(ad.id)}"` : ''}>${withIcon ? '<i class="fa-regular fa-clock" aria-hidden="true"></i>' : ''} ${formatCountdown(ad.expiresAt ? Math.max(0, ad.expiresAt - Date.now()) : 0)}</span>`;
+  const codeBadge = (ad, extra = '', prefix = '') => ad.promoCode ? `
+    <button type="button" class="ad-code-badge ${extra}" data-adw="copy" data-code="${esc(ad.promoCode)}" title="${esc(t('copyCode'))}" aria-label="${esc(t('copyCode'))}: ${esc(ad.promoCode)}">
+      <i class="fa-solid fa-ticket preset-accent" aria-hidden="true"></i> ${esc(prefix)}${esc(ad.promoCode)}
+    </button>` : '';
+  const mapBtn = (label, cls, withIcon = true) => `
+    <button type="button" class="preset-btn keep-white ad-map-btn ${cls}" data-adw="map">
+      ${withIcon ? '<i class="fa-solid fa-location-dot" aria-hidden="true"></i>' : ''}<span>${esc(label)}</span>
+    </button>`;
 
-    const presetClass = `preset-${ad.preset || 'fire'}`;
-    const sizeClass = `ad-size-${ad.blockSize}`;
-    const rem = ad.expiresAt ? Math.max(0, ad.expiresAt - Date.now()) : 0;
-    const timeFormatted = formatCountdown(rem);
+  function renderAdCard(ad, opts = {}) {
+    const preview = !!opts.preview;
+    const a = preview ? Object.assign({}, ad, { _preview: true }) : ad;
+    const cls = `preset-${a.preset || 'fire'} ad-size-${a.blockSize}`;
+    const dividers = 'pt-2 border-t border-white/10';
+    let body;
 
-    // Escape helper
-    const esc = FH.esc || (t => String(t || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-
-    let layoutHtml = '';
-
-    if (isHero) {
-      // 2x2 Hero Mega
-      layoutHtml = `
+    if (a.blockSize === '2x2') {
+      body = `
         <div class="flex items-start justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="preset-tag keep-white text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-md shadow-sm">
-              <i class="fa-solid fa-fire-flame-curved mr-1"></i> ${esc(ad.highlightTag || 'SPECIAL')}
-            </span>
-            <span class="ad-timer-badge" data-ad-timer-id="${ad.id}">
-              <i class="fa-regular fa-clock"></i> ${timeFormatted}
-            </span>
+            <span class="preset-tag keep-white text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-md shadow-sm"><i class="fa-solid fa-fire-flame-curved mr-1" aria-hidden="true"></i> ${esc(a.highlightTag || 'SPECIAL')}</span>
+            ${timerBadge(a, true)}${sampleFlag(a)}
           </div>
-          <span class="text-[10px] font-bold uppercase tracking-wider opacity-75 bg-black/40 px-2 py-0.5 rounded border border-white/10">
-            ${esc(ad.category)}
-          </span>
+          <span class="text-[11px] font-bold uppercase tracking-wider bg-black/40 px-2 py-0.5 rounded border border-white/10 ad-cat-chip">${esc(catLabel(a.category))}</span>
         </div>
-
-        <div class="my-auto py-3 space-y-1.5">
-          <div class="flex items-center gap-1.5 text-xs font-semibold opacity-90 preset-accent truncate">
-            <i class="fa-solid fa-store"></i> <span>${esc(ad.spotName)}</span>
-            <span class="opacity-60 text-[11px]">• ${esc(ad.spotArea)}</span>
+        <div class="my-auto py-3 space-y-1.5 min-h-0">
+          <div class="flex items-center gap-1.5 text-sm font-semibold preset-accent min-w-0">
+            <i class="fa-solid fa-store shrink-0" aria-hidden="true"></i><span class="truncate">${esc(a.spotName)}</span>
+            <span class="opacity-70 text-xs truncate">• ${esc(a.spotArea)}</span>
           </div>
-          <h3 class="text-lg md:text-xl font-black text-white leading-tight drop-shadow-sm line-clamp-2">
-            ${esc(ad.headline)}
-          </h3>
-          <p class="text-xs text-slate-200/90 leading-snug line-clamp-2">
-            ${esc(ad.subtext)}
-          </p>
+          <h3 class="text-lg md:text-xl font-black text-white leading-tight line-clamp-2">${esc(a.headline)}</h3>
+          <p class="text-sm text-slate-200/90 leading-snug line-clamp-2">${esc(a.subtext)}</p>
         </div>
-
-        <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            ${ad.promoCode ? `
-              <span class="ad-code-badge" title="Click to copy promo code" onclick="FH.adWall.copyCode('${esc(ad.promoCode)}')">
-                <i class="fa-solid fa-ticket preset-accent"></i> ${esc(ad.promoCode)}
-              </span>` : ''}
-          </div>
-          <button type="button" class="preset-btn keep-white px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition" onclick="FH.adWall.viewOnMap('${esc(ad.spotId)}', '${esc(ad.spotName)}', '${esc(ad.spotArea)}')">
-            <i class="fa-solid fa-location-dot"></i> <span>View on Map</span>
-          </button>
-        </div>
-      `;
-    } else if (isWide) {
-      // 2x1 Wide Banner
-      layoutHtml = `
+        <div class="${dividers} flex items-center justify-between gap-2">
+          <div>${codeBadge(a)}</div>
+          ${mapBtn(t('viewMap'), 'px-3.5 py-1.5 rounded-lg text-sm')}
+        </div>`;
+    } else if (a.blockSize === '2x1') {
+      body = `
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            <span class="preset-tag keep-white text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded shadow-sm">
-              ${esc(ad.highlightTag || 'DEAL')}
-            </span>
-            <span class="ad-timer-badge text-[10px]" data-ad-timer-id="${ad.id}">
-              <i class="fa-regular fa-clock"></i> ${timeFormatted}
-            </span>
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="preset-tag keep-white text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded shadow-sm shrink-0">${esc(a.highlightTag || 'DEAL')}</span>
+            ${timerBadge(a, true)}${sampleFlag(a)}
           </div>
-          <div class="flex items-center gap-1 text-[11px] font-semibold opacity-80 preset-accent truncate max-w-[180px]">
-            <i class="fa-solid fa-store"></i> <span class="truncate">${esc(ad.spotName)}</span>
-          </div>
+          <div class="hidden sm:flex items-center gap-1 text-xs font-semibold preset-accent truncate max-w-[45%]"><i class="fa-solid fa-store" aria-hidden="true"></i><span class="truncate">${esc(a.spotName)}</span></div>
         </div>
-
-        <div class="my-auto py-1.5">
-          <h3 class="text-sm md:text-base font-black text-white leading-tight truncate">
-            ${esc(ad.headline)}
-          </h3>
-          <p class="text-xs text-slate-200/80 leading-snug line-clamp-1 mt-0.5">
-            ${esc(ad.subtext)}
-          </p>
+        <div class="my-auto py-1 min-h-0">
+          <h3 class="text-base font-black text-white leading-tight line-clamp-2">${esc(a.headline)}</h3>
+          <p class="text-xs text-slate-200/85 leading-snug line-clamp-2 mt-0.5">${esc(a.subtext)}</p>
         </div>
-
-        <div class="pt-1.5 border-t border-white/10 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1">
-            ${ad.promoCode ? `
-              <span class="ad-code-badge text-[10px]" onclick="FH.adWall.copyCode('${esc(ad.promoCode)}')">
-                <i class="fa-solid fa-ticket preset-accent"></i> ${esc(ad.promoCode)}
-              </span>` : `<span class="text-[10px] opacity-60">${esc(ad.category)}</span>`}
-          </div>
-          <button type="button" class="preset-btn keep-white px-2.5 py-1 rounded-md text-xs font-bold flex items-center gap-1 shadow-sm active:scale-95 transition" onclick="FH.adWall.viewOnMap('${esc(ad.spotId)}', '${esc(ad.spotName)}', '${esc(ad.spotArea)}')">
-            <i class="fa-solid fa-location-dot text-[10px]"></i> <span>View</span>
-          </button>
-        </div>
-      `;
-    } else if (isTall) {
-      // 1x2 Tall Poster
-      layoutHtml = `
+        <div class="${dividers} flex items-center justify-between gap-2">
+          <div class="min-w-0">${codeBadge(a) || `<span class="text-xs opacity-75 truncate block">${esc(a.spotName)}</span>`}</div>
+          ${mapBtn(t('viewShort'), 'px-3 py-1 rounded-md text-xs')}
+        </div>`;
+    } else if (a.blockSize === '1x2') {
+      body = `
         <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-1">
-            <span class="preset-tag keep-white text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded shadow-sm">
-              ${esc(ad.highlightTag || 'OFFER')}
-            </span>
-            <span class="ad-timer-badge text-[10px]" data-ad-timer-id="${ad.id}">
-              <i class="fa-regular fa-clock"></i> ${timeFormatted}
-            </span>
+          <div class="flex items-center justify-between gap-1 flex-wrap">
+            <span class="preset-tag keep-white text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded shadow-sm">${esc(a.highlightTag || 'OFFER')}</span>
+            ${timerBadge(a, false)}${sampleFlag(a)}
           </div>
-          <div class="text-[10px] font-semibold opacity-75 preset-accent truncate">
-            <i class="fa-solid fa-location-crosshairs"></i> ${esc(ad.spotArea || ad.spotName)}
-          </div>
+          <div class="text-xs font-semibold preset-accent truncate"><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> ${esc(a.spotArea || a.spotName)}</div>
         </div>
-
-        <div class="my-auto py-2 space-y-1.5">
-          <h3 class="text-sm md:text-base font-black text-white leading-snug line-clamp-3">
-            ${esc(ad.headline)}
-          </h3>
-          <p class="text-[11px] text-slate-200/80 leading-snug line-clamp-3">
-            ${esc(ad.subtext)}
-          </p>
-          ${ad.promoCode ? `
-            <div class="pt-1">
-              <span class="ad-code-badge text-[10px]" onclick="FH.adWall.copyCode('${esc(ad.promoCode)}')">
-                <i class="fa-solid fa-ticket preset-accent"></i> Code: ${esc(ad.promoCode)}
-              </span>
-            </div>` : ''}
+        <div class="my-auto py-2 space-y-1.5 min-h-0">
+          <h3 class="text-base font-black text-white leading-snug line-clamp-3">${esc(a.headline)}</h3>
+          <p class="text-xs text-slate-200/85 leading-snug line-clamp-3">${esc(a.subtext)}</p>
+          ${codeBadge(a, '', t('codeIs', { code: '' }))}
         </div>
-
-        <div class="pt-2 border-t border-white/10 space-y-2">
-          <div class="text-[11px] font-bold text-white truncate">
-            <i class="fa-solid fa-store text-brand text-[10px]"></i> ${esc(ad.spotName)}
-          </div>
-          <button type="button" class="preset-btn keep-white w-full py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition" onclick="FH.adWall.viewOnMap('${esc(ad.spotId)}', '${esc(ad.spotName)}', '${esc(ad.spotArea)}')">
-            <i class="fa-solid fa-location-dot"></i> <span>View on Map</span>
-          </button>
-        </div>
-      `;
+        <div class="${dividers} space-y-2">
+          <div class="text-xs font-bold text-white truncate"><i class="fa-solid fa-store text-brand" aria-hidden="true"></i> ${esc(a.spotName)}</div>
+          ${mapBtn(t('viewMap'), 'w-full justify-center py-1.5 rounded-lg text-xs')}
+        </div>`;
     } else {
-      // 1x1 Square Card
-      layoutHtml = `
+      body = `
         <div class="flex items-center justify-between gap-1">
-          <span class="preset-tag keep-white text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded shadow-sm">
-            ${esc(ad.highlightTag || 'FREE')}
-          </span>
-          <span class="ad-timer-badge text-[9px] px-1.5 py-0.2" data-ad-timer-id="${ad.id}">
-            ${timeFormatted}
-          </span>
+          <span class="preset-tag keep-white text-[11px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded shadow-sm truncate">${esc(a.highlightTag || 'FREE')}</span>
+          ${timerBadge(a, false, 'ad-timer-sm')}
         </div>
-
-        <div class="my-auto py-1">
-          <h4 class="text-xs font-black text-white leading-tight line-clamp-2">
-            ${esc(ad.headline)}
-          </h4>
-          <div class="text-[10px] font-semibold opacity-80 preset-accent truncate mt-1">
-            ${esc(ad.spotName)}
-          </div>
+        <div class="my-auto py-1 min-h-0">
+          <h4 class="text-sm font-black text-white leading-tight line-clamp-3">${esc(a.headline)}</h4>
+          <div class="text-xs font-semibold preset-accent truncate mt-1">${esc(a.spotName)}${sampleFlag(a)}</div>
         </div>
-
-        <div class="pt-1 border-t border-white/10 flex items-center justify-between gap-1">
-          <span class="text-[9px] opacity-60 truncate">${esc(ad.spotArea || ad.category)}</span>
-          <button type="button" class="preset-btn keep-white px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 shadow-sm active:scale-95 transition" onclick="FH.adWall.viewOnMap('${esc(ad.spotId)}', '${esc(ad.spotName)}', '${esc(ad.spotArea)}')">
-            <span>Map</span>
-          </button>
-        </div>
-      `;
+        <div class="pt-1.5 border-t border-white/10 flex items-center justify-between gap-1 text-xs">
+          <span class="opacity-75 truncate">${esc(a.spotArea || catLabel(a.category))}</span>
+          <span class="font-bold preset-accent shrink-0"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${esc(t('mapShort'))}</span>
+        </div>`;
     }
 
-    return `
-      <div class="ad-card ${presetClass} ${sizeClass}" data-ad-id="${ad.id}">
-        ${layoutHtml}
-      </div>
-    `;
+    const attrs = preview
+      ? ''
+      : `role="link" tabindex="0" data-adw="map" data-ad-id="${esc(a.id)}" aria-label="${esc(t('cardLabel', { headline: a.headline, spot: a.spotName }))}"`;
+    return `<article class="ad-card ${cls} ${preview ? 'ad-card-static' : 'ad-card-link'}" ${attrs}>${body}</article>`;
   }
 
-  // Render Full Promo Wall View
+  /* ------------------------------------------------------------- wall render */
   function renderWall() {
     const wall = document.querySelector('#promoWallView');
     if (!wall) return;
@@ -830,1002 +455,851 @@
       FH.auth.renderHeader(document.querySelector('#adwall-auth-header'));
     }
 
-    // Filter Ads
-    let filtered = liveAds;
-    if (activeFilter !== 'All') {
-      filtered = liveAds.filter(a => a.category === activeFilter);
-    }
+    let filtered = activeFilter === 'All' ? liveAds : liveAds.filter(a => a.category === activeFilter);
+    // Big blocks first; `dense` flow then back-fills the gaps with smaller cards.
+    filtered = filtered.slice().sort((a, b) => SIZES.indexOf(a.blockSize) - SIZES.indexOf(b.blockSize) || (a.expiresAt || 0) - (b.expiresAt || 0));
 
-    // Top Summary Bar
     const { counts, totalLive } = getOccupancyData();
-
     const summaryEl = document.querySelector('#adWallSummaryBar');
     if (summaryEl) {
       summaryEl.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div class="flex flex-wrap items-center gap-2 md:gap-3">
-            <span class="font-extrabold text-white flex items-center gap-1.5 bg-[#07192f] border border-[#14355f] px-2.5 py-1 rounded-lg">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              Live Slots: <span class="text-brand font-black">${totalLive}/${TOTAL_CAPACITY}</span>
-            </span>
-
-            <div class="flex flex-wrap items-center gap-1.5">
-              <div class="bg-[#07192f]/80 border border-[#14355f] px-2 py-0.5 rounded-md flex items-center gap-1.5" title="Hero Mega (2x2)">
-                <span class="font-bold text-slate-200">Hero Mega (2x2):</span>
-                <span class="font-semibold ${counts['2x2'].live >= counts['2x2'].max ? 'text-amber-400' : 'text-emerald-400'}">${counts['2x2'].live}/${counts['2x2'].max} Live</span>
-                <span class="text-slate-500">|</span>
-                <span class="text-slate-400">Queue: <strong class="${counts['2x2'].queue > 0 ? 'text-brand' : 'text-slate-400'}">${counts['2x2'].queue}</strong></span>
-              </div>
-
-              <div class="bg-[#07192f]/80 border border-[#14355f] px-2 py-0.5 rounded-md flex items-center gap-1.5" title="Wide Banner (2x1)">
-                <span class="font-bold text-slate-200">Wide Banner (2x1):</span>
-                <span class="font-semibold ${counts['2x1'].live >= counts['2x1'].max ? 'text-amber-400' : 'text-emerald-400'}">${counts['2x1'].live}/${counts['2x1'].max} Live</span>
-                <span class="text-slate-500">|</span>
-                <span class="text-slate-400">Queue: <strong class="${counts['2x1'].queue > 0 ? 'text-brand' : 'text-slate-400'}">${counts['2x1'].queue}</strong></span>
-              </div>
-
-              <div class="bg-[#07192f]/80 border border-[#14355f] px-2 py-0.5 rounded-md flex items-center gap-1.5" title="Tall Poster (1x2)">
-                <span class="font-bold text-slate-200">Tall Poster (1x2):</span>
-                <span class="font-semibold ${counts['1x2'].live >= counts['1x2'].max ? 'text-amber-400' : 'text-emerald-400'}">${counts['1x2'].live}/${counts['1x2'].max} Live</span>
-                <span class="text-slate-500">|</span>
-                <span class="text-slate-400">Queue: <strong class="${counts['1x2'].queue > 0 ? 'text-brand' : 'text-slate-400'}">${counts['1x2'].queue}</strong></span>
-              </div>
-
-              <div class="bg-[#07192f]/80 border border-[#14355f] px-2 py-0.5 rounded-md flex items-center gap-1.5" title="Square Card (1x1)">
-                <span class="font-bold text-slate-200">Square Card (1x1):</span>
-                <span class="font-semibold ${counts['1x1'].live >= counts['1x1'].max ? 'text-amber-400' : 'text-emerald-400'}">${counts['1x1'].live}/${counts['1x1'].max} Live</span>
-                <span class="text-slate-500">|</span>
-                <span class="text-slate-400">Queue: <strong class="${counts['1x1'].queue > 0 ? 'text-brand' : 'text-slate-400'}">${counts['1x1'].queue}</strong></span>
-              </div>
-            </div>
-          </div>
-
-          <div class="text-[11px] text-slate-400 flex items-center gap-1">
-            <i class="fa-solid fa-shield-halved text-emerald-400"></i>
-            <span>FIFO 24-Hour Automated Promotion</span>
-          </div>
-        </div>
-      `;
+        <div class="flex items-center gap-2 text-xs whitespace-nowrap overflow-x-auto ad-noscroll" role="list">
+          <span role="listitem" class="font-extrabold text-white flex items-center gap-1.5 bg-[#07192f] border border-[#14355f] px-2.5 py-1 rounded-lg shrink-0">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="hidden sm:inline">${esc(t('liveSlots'))}:</span><span class="sm:hidden">${esc(t('liveWord'))}</span>
+            <span class="text-brand font-black">${num(totalLive)}/${num(TOTAL_CAPACITY)}</span>
+          </span>
+          ${SIZES.map(s => `
+            <span role="listitem" class="bg-[#07192f]/80 border border-[#14355f] px-2 py-1 rounded-md flex items-center gap-1.5 shrink-0" title="${esc(sizeName(s))} (${s})">
+              <span class="font-bold text-slate-200"><span class="md:hidden">${s}</span><span class="hidden md:inline">${esc(sizeName(s))} (${s})</span></span>
+              <span class="font-semibold ${counts[s].live >= counts[s].max ? 'text-amber-400' : 'text-emerald-400'}">${num(counts[s].live)}/${num(counts[s].max)}</span>
+              ${counts[s].queue > 0 ? `<span class="text-slate-400">• <span class="hidden md:inline">${esc(t('queueWord'))}: </span><strong class="text-brand">${num(counts[s].queue)}</strong></span>` : ''}
+            </span>`).join('')}
+        </div>`;
     }
 
-    // Category Tabs
-    const tabsContainer = document.querySelector('#adWallCategoryTabs');
-    if (tabsContainer) {
-      const allCategories = ['All', ...CATEGORIES];
-      tabsContainer.innerHTML = allCategories.map(cat => {
-        const isSel = cat === activeFilter;
+    const tabs = document.querySelector('#adWallCategoryTabs');
+    if (tabs) {
+      tabs.innerHTML = ['All', ...CATEGORIES].map(cat => {
+        const sel = cat === activeFilter;
+        const count = cat === 'All' ? liveAds.length : liveAds.filter(a => a.category === cat).length;
         return `
-          <button type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-            isSel ? 'bg-brand text-white shadow-lg shadow-brand/25 ring-1 ring-brand' : 'bg-[#0c233f] text-slate-300 hover:text-white hover:bg-[#102d50] border border-[#14355f]'
-          }" onclick="FH.adWall.setFilter('${cat}')">
-            <span>${cat}</span>
-            <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isSel ? 'bg-black/25 text-white' : 'bg-[#07192f] text-slate-400'}">
-              ${cat === 'All' ? liveAds.length : liveAds.filter(a => a.category === cat).length}
-            </span>
-          </button>
-        `;
+          <button type="button" data-adw="filter" data-cat="${esc(cat)}" aria-pressed="${sel}" class="ad-filter-btn shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${sel ? 'bg-brand text-white shadow-lg shadow-brand/25 ring-1 ring-brand' : 'bg-[#0c233f] text-slate-300 hover:text-white hover:bg-[#102d50] border border-[#14355f]'}">
+            <span>${esc(cat === 'All' ? t('all') : catLabel(cat))}</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded-full ${sel ? 'bg-black/25 text-white' : 'bg-[#07192f] text-slate-400'}">${num(count)}</span>
+          </button>`;
       }).join('');
     }
 
-    // Bento Grid Container
-    const gridEl = document.querySelector('#adBentoGrid');
-    if (gridEl) {
-      if (filtered.length === 0) {
-        gridEl.innerHTML = `
-          <div class="col-span-full py-16 text-center space-y-3 bg-[#0c233f]/50 border border-[#14355f] rounded-2xl p-6">
-            <div class="w-12 h-12 rounded-2xl bg-brand/10 border border-brand/30 text-brand flex items-center justify-center mx-auto text-xl">
-              <i class="fa-solid fa-bullhorn"></i>
-            </div>
-            <h3 class="text-base font-bold text-white">No active ads in this category</h3>
-            <p class="text-xs text-slate-400 max-w-sm mx-auto">Be the first to feature your roadside cart or food spot on the 24-hour Free Ad Wall.</p>
-            <button type="button" class="bg-brand hover:bg-brand-hover text-white text-xs font-bold px-4 py-2 rounded-xl shadow-lg shadow-brand/25 transition inline-flex items-center gap-1.5" onclick="FH.adWall.openSubmitModal()">
-              <i class="fa-solid fa-plus-circle"></i> <span>Post Free Ad Now</span>
+    const grid = document.querySelector('#adBentoGrid');
+    if (grid) {
+      if (!loaded) {
+        grid.innerHTML = `<div class="col-span-full py-16 text-center text-sm text-slate-400" role="status"><i class="fa-solid fa-spinner fa-spin mr-2"></i>${esc(t('loading'))}</div>`;
+      } else if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="col-span-full py-14 text-center space-y-3 bg-[#0c233f]/50 border border-[#14355f] rounded-2xl p-6">
+            <div class="w-12 h-12 rounded-2xl bg-brand/10 border border-brand/30 text-brand flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></div>
+            <h3 class="text-base font-bold text-white">${esc(t('emptyTitle'))}</h3>
+            <p class="text-sm text-slate-400 max-w-sm mx-auto">${esc(t('emptyBody'))}</p>
+            <button type="button" data-adw="post" class="bg-brand hover:bg-brand-hover text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-lg shadow-brand/25 transition inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-plus-circle" aria-hidden="true"></i> <span>${esc(t('emptyCta'))}</span>
             </button>
-          </div>
-        `;
+          </div>`;
       } else {
-        gridEl.innerHTML = filtered.map(ad => renderAdCard(ad)).join('');
+        grid.innerHTML = filtered.map(ad => renderAdCard(ad)).join('');
       }
     }
+    applyStatic();
   }
 
-  // Render Admin Dashboard HTML
+  /* ----------------------------------------------------------- admin render */
+  const sizeLabelFull = s => `${sizeName(s)} (${s})`;
+
+  function pendingCard(ad) {
+    return `
+      <div class="bg-[#0c233f] border border-[#1b3d6a] rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="bg-brand/20 border border-brand/40 text-brand font-bold px-2 py-0.5 rounded text-[11px]">${esc(ad.blockSize)} • ${esc(ad.preset)}</span>
+          <span class="text-[11px] text-slate-400">${esc(new Date(ad.submittedAt).toLocaleString())}</span>
+        </div>
+        <div class="ad-preview-wrapper preview-size-${esc(ad.blockSize)} mx-auto pointer-events-none" inert>${renderAdCard(ad, { preview: true })}</div>
+        <div class="text-xs text-slate-300 space-y-0.5">
+          <div><span class="text-slate-400">${esc(t('colSpot'))}:</span> <b>${esc(ad.spotName)}</b> (${esc(ad.spotArea || 'Dhaka')})</div>
+          ${ad.creatorEmail ? `<div><span class="text-slate-400">${esc(t('by'))}:</span> ${esc(ad.creatorEmail)}</div>` : ''}
+          <div><span class="text-slate-400">${esc(t('tagWord'))}:</span> ${esc(ad.highlightTag || '—')}${ad.promoCode ? ` • <span class="text-slate-400">${esc(t('codeWord'))}:</span> <span class="font-mono">${esc(ad.promoCode)}</span>` : ''}</div>
+        </div>
+        <div class="pt-3 border-t border-[#14355f] flex items-center justify-end gap-2">
+          <button type="button" data-adw="reject" data-ad-id="${esc(ad.id)}" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-950/60 hover:bg-rose-900 border border-rose-500/50 text-rose-300 transition"><i class="fa-solid fa-xmark mr-1" aria-hidden="true"></i> ${esc(t('reject'))}</button>
+          <button type="button" data-adw="approve" data-ad-id="${esc(ad.id)}" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/30 transition"><i class="fa-solid fa-check mr-1" aria-hidden="true"></i> ${esc(t('approve'))}</button>
+        </div>
+      </div>`;
+  }
+
   function renderAdmin() {
     const admin = document.querySelector('#adminView');
     if (!admin || admin.classList.contains('hidden')) return;
+    applyStatic();
 
-    // Occupancy
     const { counts, totalLive } = getOccupancyData();
-
-    // Settings Toggle state
-    const toggleEl = document.querySelector('#adminAutoApproveToggle');
-    if (toggleEl) {
-      toggleEl.checked = autoApproveSetting;
-    }
+    const toggle = document.querySelector('#adminAutoApproveToggle');
+    if (toggle) toggle.checked = autoApproveSetting;
     const modeBadge = document.querySelector('#adminModeBadge');
     if (modeBadge) {
-      if (autoApproveSetting) {
-        modeBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-500/50 text-emerald-300 inline-flex items-center gap-1.5';
-        modeBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Mode: Auto-Publish (Skip Approval)';
-      } else {
-        modeBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-950 border border-amber-500/50 text-amber-300 inline-flex items-center gap-1.5';
-        modeBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span> Mode: Manual Approval Required';
-      }
+      modeBadge.className = `text-xs font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 border ${autoApproveSetting ? 'bg-emerald-950 border-emerald-500/50 text-emerald-300' : 'bg-amber-950 border-amber-500/50 text-amber-300'}`;
+      modeBadge.innerHTML = `<span class="w-2 h-2 rounded-full ${autoApproveSetting ? 'bg-emerald-400' : 'bg-amber-400'}"></span> ${esc(t(autoApproveSetting ? 'admAuto' : 'admManual'))}`;
+    }
+    const setText = (sel, v) => { const el = document.querySelector(sel); if (el) el.textContent = v; };
+    setText('#adminPendingBadge', num(pendingAds.length));
+    setText('#adminLiveBadge', `${num(totalLive)}/${num(TOTAL_CAPACITY)}`);
+    setText('#adminQueueBadge', num(queuedAds.length));
+
+    // Demo controls only make sense for the local, offline mode.
+    const demoBtn = document.querySelector('#btn-admin-demo');
+    if (demoBtn) {
+      demoBtn.classList.toggle('hidden', serverMode);
+      const lbl = demoBtn.querySelector('[data-demo-label]');
+      if (lbl) lbl.textContent = t(hasDemo() ? 'demoClear' : 'demoLoad');
     }
 
-    // Tab Counts
-    const pCountEl = document.querySelector('#adminPendingBadge');
-    if (pCountEl) pCountEl.textContent = pendingAds.length;
-    const lCountEl = document.querySelector('#adminLiveBadge');
-    if (lCountEl) lCountEl.textContent = `${totalLive}/${TOTAL_CAPACITY}`;
-    const qCountEl = document.querySelector('#adminQueueBadge');
-    if (qCountEl) qCountEl.textContent = queuedAds.length;
+    const content = document.querySelector('#adminTabContent');
+    if (!content) return;
 
-    // Render Tab Content
-    const contentEl = document.querySelector('#adminTabContent');
-    if (!contentEl) return;
+    if (serverMode && !isAdmin) {
+      content.innerHTML = `
+        <div class="py-16 text-center space-y-3 bg-[#0c233f] border border-[#14355f] rounded-2xl p-6">
+          <i class="fa-solid fa-lock text-amber-400 text-3xl" aria-hidden="true"></i>
+          <h4 class="text-base font-bold text-white">${esc(t('admNoAccess'))}</h4>
+          <p class="text-sm text-slate-400">${esc(t('admNoAccessBody'))}</p>
+          <button type="button" data-adw="admin-signin" class="bg-brand text-white text-sm font-bold px-4 py-2.5 rounded-xl">${esc(t('signIn'))}</button>
+        </div>`;
+      return;
+    }
 
     if (activeAdminTab === 'pending') {
-      if (pendingAds.length === 0) {
-        contentEl.innerHTML = `
-          <div class="py-16 text-center space-y-2 bg-[#0c233f] border border-[#14355f] rounded-2xl p-6">
-            <i class="fa-solid fa-circle-check text-emerald-400 text-3xl"></i>
-            <h4 class="text-sm font-bold text-white">No submissions pending approval</h4>
-            <p class="text-xs text-slate-400">New vendor submissions requiring moderation will appear here.</p>
-          </div>
-        `;
-      } else {
-        contentEl.innerHTML = `
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            ${pendingAds.map(ad => `
-              <div class="bg-[#0c233f] border border-[#1b3d6a] rounded-2xl p-4 flex flex-col justify-between space-y-3">
-                <div class="space-y-2">
-                  <div class="flex items-center justify-between text-xs">
-                    <span class="bg-brand/20 border border-brand/40 text-brand font-bold px-2 py-0.5 rounded text-[10px]">
-                      ${FH.esc(ad.blockSize)} • ${FH.esc(ad.preset)}
-                    </span>
-                    <span class="text-[10px] text-slate-400">
-                      ${new Date(ad.submittedAt).toLocaleTimeString()}
-                    </span>
-                  </div>
-                  <div>
-                    <span class="text-xs font-semibold text-slate-400">${FH.esc(ad.spotName)} (${FH.esc(ad.spotArea || 'Dhaka')})</span>
-                    <h4 class="text-sm font-bold text-white leading-snug mt-0.5">${FH.esc(ad.headline)}</h4>
-                    <p class="text-xs text-slate-300 mt-1">${FH.esc(ad.subtext)}</p>
-                  </div>
-                  <div class="flex items-center gap-2 text-xs pt-1">
-                    <span class="bg-amber-950/80 border border-amber-500/40 text-amber-300 text-[10px] px-2 py-0.5 rounded font-bold">
-                      Tag: ${FH.esc(ad.highlightTag || 'None')}
-                    </span>
-                    ${ad.promoCode ? `<span class="bg-[#07192f] border border-[#1b3d6a] text-slate-300 text-[10px] px-2 py-0.5 rounded font-mono">Code: ${FH.esc(ad.promoCode)}</span>` : ''}
-                  </div>
-                </div>
-
-                <div class="pt-3 border-t border-[#14355f] flex items-center justify-end gap-2">
-                  <button type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-950/60 hover:bg-rose-900 border border-rose-500/50 text-rose-300 transition" onclick="FH.adWall.rejectAd('${ad.id}')">
-                    <i class="fa-solid fa-xmark mr-1"></i> Reject
-                  </button>
-                  <button type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/30 transition flex items-center gap-1" onclick="FH.adWall.approveAd('${ad.id}')">
-                    <i class="fa-solid fa-check mr-1"></i> Approve
-                  </button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      }
+      content.innerHTML = !pendingAds.length ? `
+        <div class="py-16 text-center space-y-2 bg-[#0c233f] border border-[#14355f] rounded-2xl p-6">
+          <i class="fa-solid fa-circle-check text-emerald-400 text-3xl" aria-hidden="true"></i>
+          <h4 class="text-sm font-bold text-white">${esc(t('noPending'))}</h4>
+          <p class="text-xs text-slate-400">${esc(t('noPendingBody'))}</p>
+        </div>` : `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${pendingAds.map(pendingCard).join('')}</div>`;
     } else if (activeAdminTab === 'live') {
-      contentEl.innerHTML = `
+      content.innerHTML = `
         <div class="space-y-4">
-          <!-- Capacity Cards -->
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div class="bg-[#0c233f] border border-[#14355f] p-3 rounded-xl">
-              <div class="text-[10px] font-bold text-slate-400 uppercase">Hero Mega (2x2)</div>
-              <div class="text-lg font-black ${counts['2x2'].live >= counts['2x2'].max ? 'text-amber-400' : 'text-emerald-400'}">${counts['2x2'].live} / ${counts['2x2'].max} Slots</div>
-              <div class="w-full bg-[#07192f] h-1.5 rounded-full mt-1.5 overflow-hidden">
-                <div class="bg-brand h-full" style="width: ${(counts['2x2'].live / counts['2x2'].max) * 100}%"></div>
-              </div>
-            </div>
-            <div class="bg-[#0c233f] border border-[#14355f] p-3 rounded-xl">
-              <div class="text-[10px] font-bold text-slate-400 uppercase">Wide Banner (2x1)</div>
-              <div class="text-lg font-black ${counts['2x1'].live >= counts['2x1'].max ? 'text-amber-400' : 'text-emerald-400'}">${counts['2x1'].live} / ${counts['2x1'].max} Slots</div>
-              <div class="w-full bg-[#07192f] h-1.5 rounded-full mt-1.5 overflow-hidden">
-                <div class="bg-brand h-full" style="width: ${(counts['2x1'].live / counts['2x1'].max) * 100}%"></div>
-              </div>
-            </div>
-            <div class="bg-[#0c233f] border border-[#14355f] p-3 rounded-xl">
-              <div class="text-[10px] font-bold text-slate-400 uppercase">Tall Poster (1x2)</div>
-              <div class="text-lg font-black ${counts['1x2'].live >= counts['1x2'].max ? 'text-amber-400' : 'text-emerald-400'}">${counts['1x2'].live} / ${counts['1x2'].max} Slots</div>
-              <div class="w-full bg-[#07192f] h-1.5 rounded-full mt-1.5 overflow-hidden">
-                <div class="bg-brand h-full" style="width: ${(counts['1x2'].live / counts['1x2'].max) * 100}%"></div>
-              </div>
-            </div>
-            <div class="bg-[#0c233f] border border-[#14355f] p-3 rounded-xl">
-              <div class="text-[10px] font-bold text-slate-400 uppercase">Square Card (1x1)</div>
-              <div class="text-lg font-black ${counts['1x1'].live >= counts['1x1'].max ? 'text-amber-400' : 'text-emerald-400'}">${counts['1x1'].live} / ${counts['1x1'].max} Slots</div>
-              <div class="w-full bg-[#07192f] h-1.5 rounded-full mt-1.5 overflow-hidden">
-                <div class="bg-brand h-full" style="width: ${(counts['1x1'].live / counts['1x1'].max) * 100}%"></div>
-              </div>
-            </div>
+            ${SIZES.map(s => `
+              <div class="bg-[#0c233f] border border-[#14355f] p-3 rounded-xl">
+                <div class="text-[11px] font-bold text-slate-400 uppercase">${esc(sizeLabelFull(s))}</div>
+                <div class="text-lg font-black ${counts[s].live >= counts[s].max ? 'text-amber-400' : 'text-emerald-400'}">${num(counts[s].live)} / ${num(counts[s].max)} ${esc(t('slotsWord'))}</div>
+                <div class="w-full bg-[#07192f] h-1.5 rounded-full mt-1.5 overflow-hidden"><div class="bg-brand h-full" style="width:${(counts[s].live / counts[s].max) * 100}%"></div></div>
+              </div>`).join('')}
           </div>
-
-          <!-- Table of Live Ads -->
           <div class="bg-[#0c233f] border border-[#14355f] rounded-2xl overflow-hidden shadow-xl">
-            <div class="px-4 py-3 border-b border-[#14355f] flex items-center justify-between">
-              <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-satellite-dish text-emerald-400"></i> Active Live Ads (${liveAds.length})
-              </h4>
-              <span class="text-xs text-slate-400">Force expiring an ad immediately promotes the next in queue</span>
+            <div class="px-4 py-3 border-b border-[#14355f] flex flex-wrap items-center justify-between gap-1">
+              <h4 class="text-sm font-bold text-white flex items-center gap-2"><i class="fa-solid fa-satellite-dish text-emerald-400" aria-hidden="true"></i> ${esc(t('activeLive', { n: num(liveAds.length) }))}</h4>
+              <span class="text-xs text-slate-400">${esc(t('forceHint'))}</span>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs text-slate-300">
-                <thead class="bg-[#07192f] text-[10px] uppercase font-bold text-slate-400 border-b border-[#14355f]">
-                  <tr>
-                    <th class="p-3">Size & Theme</th>
-                    <th class="p-3">Restaurant / Spot</th>
-                    <th class="p-3">Headline</th>
-                    <th class="p-3">Time Left</th>
-                    <th class="p-3 text-right">Moderation Action</th>
-                  </tr>
+                <thead class="bg-[#07192f] text-[11px] uppercase font-bold text-slate-400 border-b border-[#14355f]">
+                  <tr><th class="p-3">${esc(t('colSize'))}</th><th class="p-3">${esc(t('colSpot'))}</th><th class="p-3">${esc(t('colHeadline'))}</th><th class="p-3">${esc(t('colTime'))}</th><th class="p-3 text-right">${esc(t('colAction'))}</th></tr>
                 </thead>
                 <tbody class="divide-y divide-[#14355f]">
                   ${liveAds.map(ad => `
                     <tr class="hover:bg-[#102d50]/50 transition">
-                      <td class="p-3 font-semibold">
-                        <span class="bg-[#07192f] border border-[#1b3d6a] px-2 py-0.5 rounded font-mono text-[10px]">${FH.esc(ad.blockSize)}</span>
-                        <span class="text-[10px] text-slate-400 ml-1">(${FH.esc(ad.preset)})</span>
-                      </td>
-                      <td class="p-3">
-                        <div class="font-bold text-white">${FH.esc(ad.spotName)}</div>
-                        <div class="text-[10px] text-slate-400">${FH.esc(ad.spotArea || 'Dhaka')}</div>
-                      </td>
-                      <td class="p-3 max-w-xs truncate font-medium text-slate-200">
-                        ${FH.esc(ad.headline)}
-                      </td>
-                      <td class="p-3 font-mono font-bold text-emerald-400" data-admin-timer-id="${ad.id}">
-                        ${formatCountdown(Math.max(0, (ad.expiresAt || 0) - Date.now()))}
-                      </td>
-                      <td class="p-3 text-right">
-                        <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-950/70 hover:bg-amber-900 border border-amber-500/50 text-amber-300 transition" onclick="FH.adWall.forceExpireAd('${ad.id}')" title="Immediately expire this ad and trigger rotation">
-                          <i class="fa-solid fa-hourglass-end mr-1"></i> Force Expire
-                        </button>
-                      </td>
-                    </tr>
-                  `).join('')}
+                      <td class="p-3 font-semibold"><span class="bg-[#07192f] border border-[#1b3d6a] px-2 py-0.5 rounded font-mono text-[11px]">${esc(ad.blockSize)}</span> <span class="text-[11px] text-slate-400">(${esc(ad.preset)})</span>${sampleFlag(ad)}</td>
+                      <td class="p-3"><div class="font-bold text-white">${esc(ad.spotName)}</div><div class="text-[11px] text-slate-400">${esc(ad.spotArea || 'Dhaka')}</div></td>
+                      <td class="p-3 max-w-xs truncate font-medium text-slate-200">${esc(ad.headline)}</td>
+                      <td class="p-3 font-mono font-bold text-emerald-400" data-admin-timer-id="${esc(ad.id)}">${formatCountdown(Math.max(0, (ad.expiresAt || 0) - Date.now()))}</td>
+                      <td class="p-3 text-right"><button type="button" data-adw="expire" data-ad-id="${esc(ad.id)}" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-amber-950/70 hover:bg-amber-900 border border-amber-500/50 text-amber-300 transition whitespace-nowrap"><i class="fa-solid fa-hourglass-end mr-1" aria-hidden="true"></i> ${esc(t('forceExpire'))}</button></td>
+                    </tr>`).join('')}
                 </tbody>
               </table>
             </div>
           </div>
-        </div>
-      `;
+        </div>`;
     } else if (activeAdminTab === 'queue') {
-      if (queuedAds.length === 0) {
-        contentEl.innerHTML = `
-          <div class="py-16 text-center space-y-2 bg-[#0c233f] border border-[#14355f] rounded-2xl p-6">
-            <i class="fa-solid fa-layer-group text-slate-400 text-3xl"></i>
-            <h4 class="text-sm font-bold text-white">Queue is currently empty</h4>
-            <p class="text-xs text-slate-400">When active slots for a block size are filled, incoming approved ads wait here.</p>
-          </div>
-        `;
-      } else {
-        // Group by blockSize
-        const sizes = ['2x2', '2x1', '1x2', '1x1'];
-        contentEl.innerHTML = `
-          <div class="space-y-5">
-            ${sizes.map(size => {
-              const inQueue = queuedAds.filter(q => q.blockSize === size);
-              return `
-                <div class="bg-[#0c233f] border border-[#14355f] rounded-2xl p-4 space-y-3">
-                  <div class="flex items-center justify-between border-b border-[#14355f] pb-2">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                      <span class="w-2 h-2 rounded-full bg-brand"></span>
-                      ${size === '2x2' ? 'Hero Mega (2x2)' : size === '2x1' ? 'Wide Banner (2x1)' : size === '1x2' ? 'Tall Poster (1x2)' : 'Square Card (1x1)'} Queue
-                    </h4>
-                    <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-[#07192f] border border-[#1b3d6a] text-slate-400">
-                      ${inQueue.length} Waiting
-                    </span>
-                  </div>
-
-                  ${inQueue.length === 0 ? `
-                    <div class="text-xs text-slate-500 py-2">No ads queued for this size.</div>
-                  ` : `
-                    <div class="space-y-2">
-                      ${inQueue.map((ad, idx) => `
-                        <div class="flex items-center justify-between gap-3 bg-[#07192f] border border-[#1b3d6a] rounded-xl p-3">
-                          <div class="flex items-center gap-3 min-w-0">
-                            <span class="w-7 h-7 rounded-lg bg-brand/20 border border-brand/40 text-brand font-black text-xs flex items-center justify-center shrink-0">
-                              #${idx + 1}
-                            </span>
-                            <div class="min-w-0">
-                              <div class="text-xs font-bold text-white truncate">${FH.esc(ad.headline)}</div>
-                              <div class="text-[10px] text-slate-400 truncate">${FH.esc(ad.spotName)} • ${FH.esc(ad.category)}</div>
-                            </div>
-                          </div>
-                          <div class="flex items-center gap-2 shrink-0">
-                            <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 transition" onclick="FH.adWall.forcePromoteQueue('${ad.id}')" title="Force promote to Live now">
-                              <i class="fa-solid fa-arrow-up mr-1"></i> Make Live
-                            </button>
-                            <button type="button" class="px-2 py-1 rounded-lg text-xs font-bold bg-rose-950/70 hover:bg-rose-900 border border-rose-500/50 text-rose-300 transition" onclick="FH.adWall.deleteFromQueue('${ad.id}')" title="Remove from queue">
-                              <i class="fa-solid fa-trash"></i>
-                            </button>
-                          </div>
+      content.innerHTML = !queuedAds.length ? `
+        <div class="py-16 text-center space-y-2 bg-[#0c233f] border border-[#14355f] rounded-2xl p-6">
+          <i class="fa-solid fa-layer-group text-slate-400 text-3xl" aria-hidden="true"></i>
+          <h4 class="text-sm font-bold text-white">${esc(t('queueEmpty'))}</h4>
+          <p class="text-xs text-slate-400">${esc(t('queueEmptyBody'))}</p>
+        </div>` : `
+        <div class="space-y-5">
+          ${SIZES.map(size => {
+            const inQ = queuedAds.filter(q => q.blockSize === size);
+            return `
+              <div class="bg-[#0c233f] border border-[#14355f] rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between border-b border-[#14355f] pb-2">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-brand"></span>${esc(sizeLabelFull(size))} ${esc(t('queueSuffix'))}</h4>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-[#07192f] border border-[#1b3d6a] text-slate-400">${esc(t('waiting', { n: num(inQ.length) }))}</span>
+                </div>
+                ${!inQ.length ? `<div class="text-xs text-slate-400 py-2">${esc(t('noneQueued'))}</div>` : `
+                  <div class="space-y-2">
+                    ${inQ.map((ad, i) => `
+                      <div class="flex flex-wrap items-center justify-between gap-3 bg-[#07192f] border border-[#1b3d6a] rounded-xl p-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                          <span class="w-7 h-7 rounded-lg bg-brand/20 border border-brand/40 text-brand font-black text-xs flex items-center justify-center shrink-0">#${num(i + 1)}</span>
+                          <div class="min-w-0"><div class="text-xs font-bold text-white truncate">${esc(ad.headline)}</div><div class="text-[11px] text-slate-400 truncate">${esc(ad.spotName)} • ${esc(catLabel(ad.category))}</div></div>
                         </div>
-                      `).join('')}
-                    </div>
-                  `}
-                </div>
-              `;
-            }).join('')}
-          </div>
-        `;
-      }
-    }
-  }
-
-  // Create Free Banner Ad Modal (with Live Preview)
-  function openSubmitModal() {
-    const user = FH.auth ? FH.auth.getUser() : null;
-    const token = FH.auth ? FH.auth.getToken() : null;
-    const isBn = FH.i18n && FH.i18n.get() === 'bn';
-
-    if (!user || !token) {
-      FH.auth.openAuthModal(
-        () => FH.adWall.openSubmitModal(),
-        isBn
-          ? 'বিজ্ঞাপন (Ads) দিতে হলে একটি অ্যাকাউন্ট খুলুন বা সাইন ইন করুন। অ্যাকাউন্ট ভেরিফাই করার জন্য আপনার ইমেইলে একটি ৬-সংখ্যার OTP কোড পাঠানো হবে।'
-          : 'To run ads and special offers, create an account or sign in. A 6-digit OTP verification code will be sent to your email.'
-      );
-      return;
-    }
-
-    const modal = document.querySelector('#modal');
-    if (!modal) return;
-
-    // Get current spot options from FH.store
-    const spots = (FH.store && FH.store.S && FH.store.S.spots) ? FH.store.S.spots : [];
-
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    modal.innerHTML = `
-      <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-4xl max-h-[92vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col z-[2100]">
-        <!-- Header -->
-        <div class="px-5 py-3.5 border-b border-[#14355f] flex items-center justify-between bg-[#0c233f]">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center font-black">
-              <i class="fa-solid fa-bullhorn text-sm"></i>
-            </div>
-            <div>
-              <h3 class="text-base font-black text-white leading-tight">${isBn ? 'ফ্রি ২৪ ঘণ্টার ব্যানার অ্যাড তৈরি করুন' : 'Create Free 24-Hour Banner Ad'}</h3>
-              <p class="text-[11px] text-slate-400">${isBn ? 'অ্যাকাউন্ট:' : 'Posting as:'} <span class="text-brand font-semibold">${FH.esc(user.email)}</span></p>
-            </div>
-          </div>
-          <button type="button" class="text-slate-400 hover:text-white text-2xl leading-none p-1" onclick="FH.closeModal()">&times;</button>
-        </div>
-
-        <!-- Body: Split Form + Sticky Preview -->
-        <div class="flex-1 overflow-y-auto p-4 md:p-6 custom-scrollbar">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <!-- Left Form Controls (7 cols) -->
-            <form id="adSubmitForm" class="lg:col-span-7 space-y-4 text-xs" onsubmit="event.preventDefault(); FH.adWall.handleFormSubmit();">
-              <!-- Select Spot -->
-              <div>
-                <label class="block font-bold text-slate-200 mb-1">Select Restaurant / Roadside Cart</label>
-                <select id="formSpotSelect" class="w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-brand">
-                  <option value="__custom__">+ Enter Custom Roadside Cart / Vendor</option>
-                  ${spots.map(s => `<option value="${s.id}" selected>${FH.esc(s.name)} (${FH.esc(s.type)})</option>`).join('')}
-                </select>
-              </div>
-
-              <!-- Custom Vendor Name & Area -->
-              <div id="formCustomSpotFields" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block font-bold text-slate-200 mb-1">Vendor / Cart Name</label>
-                  <input type="text" id="formCustomName" placeholder="e.g. Bailey Road Khichuri" class="w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-brand">
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-200 mb-1">Location / Area</label>
-                  <input type="text" id="formCustomArea" placeholder="e.g. Bailey Road, Dhaka" class="w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-brand">
-                </div>
-              </div>
-
-              <!-- Block Size Selector -->
-              <div>
-                <label class="block font-bold text-slate-200 mb-1.5">Choose Block Size & Placement</label>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <label class="cursor-pointer">
-                    <input type="radio" name="blockSize" value="1x1" class="peer sr-only" checked>
-                    <div class="border border-[#14355f] peer-checked:border-brand peer-checked:bg-brand/10 p-2.5 rounded-xl transition text-center space-y-0.5">
-                      <div class="font-bold text-white text-xs">1x1 Card</div>
-                      <div class="text-[10px] text-slate-400">Square</div>
-                      <div class="text-[9px] text-emerald-400 font-bold" id="slot-avail-1x1">Max 16</div>
-                    </div>
-                  </label>
-                  <label class="cursor-pointer">
-                    <input type="radio" name="blockSize" value="2x1" class="peer sr-only">
-                    <div class="border border-[#14355f] peer-checked:border-brand peer-checked:bg-brand/10 p-2.5 rounded-xl transition text-center space-y-0.5">
-                      <div class="font-bold text-white text-xs">2x1 Banner</div>
-                      <div class="text-[10px] text-slate-400">Wide Strip</div>
-                      <div class="text-[9px] text-emerald-400 font-bold" id="slot-avail-2x1">Max 6</div>
-                    </div>
-                  </label>
-                  <label class="cursor-pointer">
-                    <input type="radio" name="blockSize" value="1x2" class="peer sr-only">
-                    <div class="border border-[#14355f] peer-checked:border-brand peer-checked:bg-brand/10 p-2.5 rounded-xl transition text-center space-y-0.5">
-                      <div class="font-bold text-white text-xs">1x2 Poster</div>
-                      <div class="text-[10px] text-slate-400">Tall Pillar</div>
-                      <div class="text-[9px] text-emerald-400 font-bold" id="slot-avail-1x2">Max 4</div>
-                    </div>
-                  </label>
-                  <label class="cursor-pointer">
-                    <input type="radio" name="blockSize" value="2x2" class="peer sr-only">
-                    <div class="border border-[#14355f] peer-checked:border-brand peer-checked:bg-brand/10 p-2.5 rounded-xl transition text-center space-y-0.5">
-                      <div class="font-bold text-white text-xs">2x2 Hero</div>
-                      <div class="text-[10px] text-slate-400">Mega Spotlight</div>
-                      <div class="text-[9px] text-emerald-400 font-bold" id="slot-avail-2x2">Max 2</div>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              <!-- Offer Category -->
-              <div>
-                <label class="block font-bold text-slate-200 mb-1">Offer Category</label>
-                <select id="formCategory" class="w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-brand">
-                  ${CATEGORIES.map(cat => `<option value="${cat}">${cat}</option>`).join('')}
-                </select>
-              </div>
-
-              <!-- Readymade Banner Presets -->
-              <div>
-                <label class="block font-bold text-slate-200 mb-1.5">Readymade Banner Style Presets (6 Themes)</label>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  ${PRESETS.map((p, i) => `
-                    <label class="cursor-pointer">
-                      <input type="radio" name="preset" value="${p.id}" class="peer sr-only" ${i === 0 ? 'checked' : ''}>
-                      <div class="border border-[#14355f] peer-checked:border-brand peer-checked:ring-1 peer-checked:ring-brand p-2 rounded-xl transition flex items-center gap-2 bg-[#0c233f]">
-                        <span class="w-6 h-6 rounded-md bg-gradient-to-br ${p.sampleBg} flex items-center justify-center text-white text-[10px] shrink-0">
-                          <i class="fa-solid ${p.icon}"></i>
-                        </span>
-                        <div class="min-w-0">
-                          <div class="font-bold text-white text-[11px] truncate">${p.name}</div>
-                          <div class="text-[9px] text-slate-400 truncate">${p.desc}</div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <button type="button" data-adw="promote" data-ad-id="${esc(ad.id)}" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 transition"><i class="fa-solid fa-arrow-up mr-1" aria-hidden="true"></i> ${esc(t('makeLive'))}</button>
+                          <button type="button" data-adw="remove" data-ad-id="${esc(ad.id)}" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-rose-950/70 hover:bg-rose-900 border border-rose-500/50 text-rose-300 transition" title="${esc(t('removeQueue'))}" aria-label="${esc(t('removeQueue'))}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                         </div>
-                      </div>
-                    </label>
-                  `).join('')}
-                </div>
-              </div>
-
-              <!-- Headline & Subtext -->
-              <div>
-                <label class="block font-bold text-slate-200 mb-1">Promo Headline</label>
-                <input type="text" id="formHeadline" required maxlength="60" placeholder="e.g. Buy 1 Get 1 Royal Kacchi Platter" class="w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-brand">
-              </div>
-
-              <div>
-                <label class="block font-bold text-slate-200 mb-1">Subtext / Offer Details</label>
-                <textarea id="formSubtext" rows="2" maxlength="150" placeholder="e.g. Free clay pot borhani with all full platters after 8:00 PM." class="w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-brand"></textarea>
-              </div>
-
-              <!-- Highlight Tag & Promo Code -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block font-bold text-slate-200 mb-1">Highlight Badge Tag</label>
-                  <input type="text" id="formHighlightTag" placeholder="e.g. 50% OFF, BOGO" value="50% OFF" class="w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-brand">
-                  <div class="flex items-center gap-1 mt-1 text-[10px]">
-                    <span class="cursor-pointer text-slate-400 hover:text-brand" onclick="document.querySelector('#formHighlightTag').value='30% OFF'; FH.adWall.updateLivePreview();">30% OFF</span>
-                    <span>•</span>
-                    <span class="cursor-pointer text-slate-400 hover:text-brand" onclick="document.querySelector('#formHighlightTag').value='BOGO'; FH.adWall.updateLivePreview();">BOGO</span>
-                    <span>•</span>
-                    <span class="cursor-pointer text-slate-400 hover:text-brand" onclick="document.querySelector('#formHighlightTag').value='COMBO ৳199'; FH.adWall.updateLivePreview();">COMBO</span>
-                    <span>•</span>
-                    <span class="cursor-pointer text-slate-400 hover:text-brand" onclick="document.querySelector('#formHighlightTag').value='HOT DEAL'; FH.adWall.updateLivePreview();">HOT</span>
-                  </div>
-                </div>
-
-                <div>
-                  <label class="block font-bold text-slate-200 mb-1">Promo Code (Optional)</label>
-                  <input type="text" id="formPromoCode" placeholder="e.g. KHALLAAS24" class="w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-brand uppercase font-mono">
-                </div>
-              </div>
-            </form>
-
-            <!-- Right Sticky Live Preview (5 cols) -->
-            <div class="lg:col-span-5 bg-[#0c233f] border border-[#14355f] rounded-2xl p-4 sticky top-0 space-y-3">
-              <div class="flex items-center justify-between text-xs pb-2 border-b border-[#14355f]">
-                <span class="font-extrabold text-white flex items-center gap-1.5">
-                  <i class="fa-solid fa-eye text-brand"></i> Live Card Preview
-                </span>
-                <span class="text-[10px] text-slate-400 font-mono">Simulated Wall Mockup</span>
-              </div>
-
-              <!-- Preview Mockup Container -->
-              <div class="min-h-[260px] flex items-center justify-center bg-[#07192f] border border-[#14355f] rounded-xl p-3">
-                <div id="livePreviewContainer" class="ad-preview-wrapper preview-size-1x1">
-                  <!-- Injected via updateLivePreview -->
-                </div>
-              </div>
-
-              <div class="text-[11px] text-slate-400 bg-[#07192f] p-2.5 rounded-xl border border-[#14355f] space-y-1">
-                <div class="font-bold text-slate-200 flex items-center gap-1.5">
-                  <i class="fa-solid fa-clock-rotate-left text-amber-400"></i> 24-Hour Automated Expiry Rule
-                </div>
-                <p>Every live ad stays for exactly 24 hours. If slots are full, it enters the FIFO waiting queue for that block size.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Footer -->
-        <div class="px-5 py-3 border-t border-[#14355f] bg-[#0c233f] flex items-center justify-between">
-          <div class="text-xs text-slate-400">
-            ${autoApproveSetting ? `
-              <span class="text-emerald-400 font-bold"><i class="fa-solid fa-bolt"></i> Instant Publish Mode Active</span>
-            ` : `
-              <span class="text-amber-400 font-bold"><i class="fa-solid fa-shield-halved"></i> Moderation Required Mode</span>
-            `}
-          </div>
-          <div class="flex items-center gap-2">
-            <button type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-[#07192f] border border-[#14355f] transition" onclick="FH.closeModal()">
-              Cancel
-            </button>
-            <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-lg shadow-brand/30 transition flex items-center gap-1.5 active:scale-95" onclick="document.querySelector('#adSubmitForm').requestSubmit()">
-              <i class="fa-solid fa-paper-plane"></i> <span>Publish Free Ad (24 Hours)</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    // Setup input listeners to refresh live preview in real time
-    const inputs = modal.querySelectorAll('input, select, textarea');
-    inputs.forEach(inp => inp.addEventListener('input', updateLivePreview));
-
-    // Handle spot select dropdown toggle
-    const spotSel = modal.querySelector('#formSpotSelect');
-    const customFields = modal.querySelector('#formCustomSpotFields');
-    if (spotSel && customFields) {
-      spotSel.addEventListener('change', () => {
-        if (spotSel.value === '__custom__') {
-          customFields.classList.remove('hidden');
-        } else {
-          customFields.classList.add('hidden');
-        }
-        updateLivePreview();
-      });
-      // Initial trigger
-      if (spotSel.value !== '__custom__') {
-        customFields.classList.add('hidden');
-      }
+                      </div>`).join('')}
+                  </div>`}
+              </div>`;
+          }).join('')}
+        </div>`;
     }
-
-    // Set initial headline based on spot
-    if (spots.length > 0) {
-      modal.querySelector('#formHeadline').value = `Special Discount at ${spots[0].name}`;
-      modal.querySelector('#formSubtext').value = `Enjoy freshly prepared authentic street food combos. Limited time 24h offer!`;
-    }
-
-    // Initial Live Preview Render
-    updateLivePreview();
   }
 
-  // Update Live Preview Card
-  function updateLivePreview() {
-    const previewContainer = document.querySelector('#livePreviewContainer');
-    if (!previewContainer) return;
+  function renderAll() { renderWall(); renderAdmin(); }
 
-    const blockSize = document.querySelector('input[name="blockSize"]:checked')?.value || '1x1';
-    const preset = document.querySelector('input[name="preset"]:checked')?.value || 'fire';
-    const category = document.querySelector('#formCategory')?.value || 'Discount / % Off';
-    const headline = document.querySelector('#formHeadline')?.value || 'Your Promotional Offer Headline';
-    const subtext = document.querySelector('#formSubtext')?.value || 'Details about your special food deal or platter combo.';
-    const highlightTag = document.querySelector('#formHighlightTag')?.value || 'OFFER';
-    const promoCode = document.querySelector('#formPromoCode')?.value || '';
+  /* ------------------------------------------------------- confirm dialogs */
+  function closeConfirm() { const el = document.querySelector('#adw-confirm'); if (el) el.remove(); }
 
-    const spotSel = document.querySelector('#formSpotSelect')?.value;
-    let spotName = 'Roadside Food Cart';
-    let spotArea = 'Dhaka';
-
-    if (spotSel === '__custom__') {
-      spotName = document.querySelector('#formCustomName')?.value || 'Custom Food Cart';
-      spotArea = document.querySelector('#formCustomArea')?.value || 'Dhaka';
-    } else {
-      const spot = (FH.store && FH.store.get) ? FH.store.get(spotSel) : null;
-      if (spot) {
-        spotName = spot.name;
-        spotArea = spot.type || 'Dhaka';
-      }
-    }
-
-    // Update wrapper size class
-    previewContainer.className = `ad-preview-wrapper preview-size-${blockSize}`;
-
-    // Mock Ad Object
-    const mockAd = {
-      id: 'mock-preview-id',
-      spotId: spotSel !== '__custom__' ? spotSel : null,
-      spotName,
-      spotArea,
-      blockSize,
-      category,
-      preset,
-      headline,
-      subtext,
-      highlightTag,
-      promoCode,
-      expiresAt: Date.now() + 24 * 3600 * 1000
-    };
-
-    previewContainer.innerHTML = renderAdCard(mockAd);
+  function confirmDialog({ title, body, yes, danger = true, no }, onYes) {
+    closeConfirm();
+    const wrap = document.createElement('div');
+    wrap.id = 'adw-confirm';
+    wrap.className = 'fixed inset-0 z-[3100] bg-black/70 flex items-center justify-center p-4';
+    wrap.setAttribute('role', 'alertdialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.innerHTML = `
+      <div class="ad-confirm-panel bg-[#0c233f] border border-[#1b3d6a] rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-3">
+        <h3 class="text-base font-black text-white">${esc(title)}</h3>
+        <p class="text-sm text-slate-300">${esc(body)}</p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" data-no class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-200 bg-[#07192f] border border-[#14355f]">${esc(no || t('cancel'))}</button>
+          <button type="button" data-yes class="px-4 py-2 rounded-xl text-sm font-bold text-white ${danger ? 'bg-rose-600 hover:bg-rose-500' : 'bg-brand hover:bg-brand-hover'}">${esc(yes)}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    const noBtn = wrap.querySelector('[data-no]');
+    noBtn.onclick = closeConfirm;
+    wrap.querySelector('[data-yes]').onclick = () => { closeConfirm(); onYes(); };
+    wrap.onclick = e => { if (e.target === wrap) closeConfirm(); };
+    wrap.onkeydown = e => { if (e.key === 'Escape') closeConfirm(); };
+    noBtn.focus(); // safe default for destructive prompts
   }
 
-  // Handle Form Submission
-  function handleFormSubmit() {
-    const user = FH.auth ? FH.auth.getUser() : null;
-    const token = FH.auth ? FH.auth.getToken() : null;
-    const isBn = FH.i18n && FH.i18n.get() === 'bn';
-
-    if (!user || !token) {
-      if (FH.toast) FH.toast(isBn ? 'বিজ্ঞাপন দিতে একাউন্ট থাকা আবশ্যক।' : 'Please sign in or create an account to post an ad.');
-      FH.auth.openAuthModal(() => FH.adWall.openSubmitModal());
+  /* ----------------------------------------------------------- admin actions */
+  // Runs an action against the server (when online) or the local store (offline demo mode).
+  async function runAction(action, adId, localFn, okMsg) {
+    const ad = findAd(adId);
+    if (!ad) return;
+    if (serverMode) {
+      try {
+        await FH.db.adAction(adId, action);
+        await syncRemoteAds();
+        if (okMsg) toast(okMsg(ad));
+      } catch (e) {
+        toast(t('actionFailed', { err: e.message }));
+      }
       return;
     }
-
-    const blockSize = document.querySelector('input[name="blockSize"]:checked')?.value || '1x1';
-    const preset = document.querySelector('input[name="preset"]:checked')?.value || 'fire';
-    const category = document.querySelector('#formCategory')?.value || 'Discount / % Off';
-    const headline = document.querySelector('#formHeadline')?.value?.trim();
-    const subtext = document.querySelector('#formSubtext')?.value?.trim() || '';
-    const highlightTag = document.querySelector('#formHighlightTag')?.value?.trim() || 'OFFER';
-    const promoCode = document.querySelector('#formPromoCode')?.value?.trim() || null;
-
-    if (!headline) {
-      if (FH.toast) FH.toast('Please provide a promotional headline.');
-      return;
-    }
-
-    const spotSel = document.querySelector('#formSpotSelect')?.value;
-    let spotId = null;
-    let spotName = 'Roadside Cart';
-    let spotArea = 'Dhaka';
-
-    if (spotSel === '__custom__') {
-      spotName = document.querySelector('#formCustomName')?.value?.trim() || 'Roadside Food Spot';
-      spotArea = document.querySelector('#formCustomArea')?.value?.trim() || 'Dhaka';
-    } else {
-      spotId = spotSel;
-      const spot = (FH.store && FH.store.get) ? FH.store.get(spotSel) : null;
-      if (spot) {
-        spotName = spot.name;
-        spotArea = spot.type || 'Dhaka';
-      }
-    }
-
-    const now = Date.now();
-    const newAd = {
-      id: 'ad-' + now + '-' + Math.random().toString(36).substr(2, 6),
-      spotId,
-      spotName,
-      spotArea,
-      blockSize,
-      category,
-      preset,
-      headline,
-      subtext,
-      highlightTag,
-      promoCode,
-      creatorEmail: user.email,
-      submittedAt: now,
-      approvedAt: null,
-      queuedAt: null,
-      expiresAt: null
-    };
-
-    if (autoApproveSetting) {
-      // Auto-Approve: Check if active live slots for this size are available
-      const activeCount = liveAds.filter(a => a.blockSize === blockSize).length;
-      if (activeCount < LIMITS[blockSize]) {
-        newAd.status = 'LIVE';
-        newAd.approvedAt = now;
-        newAd.expiresAt = now + 24 * 3600 * 1000;
-        liveAds.push(newAd);
-        if (FH.toast) FH.toast(`Your free 24h ad is now LIVE on the board!`);
-      } else {
-        newAd.status = 'QUEUED';
-        newAd.approvedAt = now;
-        newAd.queuedAt = now;
-        queuedAds.push(newAd);
-        const queuePos = queuedAds.filter(q => q.blockSize === blockSize).length;
-        if (FH.toast) FH.toast(`All ${blockSize} live slots are full. Placed at #${queuePos} in the waiting queue!`);
-      }
-    } else {
-      // Manual Admin Moderation Required
-      newAd.status = 'PENDING_APPROVAL';
-      pendingAds.push(newAd);
-      if (FH.toast) FH.toast(`Ad submitted! It has entered the private Admin Moderation Queue.`);
-    }
-
+    localFn(ad);
     saveState();
-    if (FH.db && typeof FH.db.createAd === 'function') {
-      FH.db.createAd(newAd).catch(err => console.warn('[FH.adWall] Could not persist ad to DB:', err));
-    }
-    FH.closeModal();
-    renderWall();
-    renderAdmin();
+    renderAll();
+    if (okMsg) toast(okMsg(ad));
   }
 
-  // Admin Actions
-  function toggleAutoApprove(checked) {
-    autoApproveSetting = Boolean(checked);
-    saveState();
-    renderAdmin();
-    if (FH.toast) {
-      FH.toast(autoApproveSetting ? 'Approval Mode: Auto-Publish (Skip Approval) ON' : 'Approval Mode: Require Admin Approval ON');
-    }
-  }
+  function takeFrom(list, id) { const i = list.findIndex(a => a.id === id); return i === -1 ? null : list.splice(i, 1)[0]; }
 
   function approveAd(adId) {
-    const idx = pendingAds.findIndex(a => a.id === adId);
-    if (idx === -1) return;
-
-    const ad = pendingAds.splice(idx, 1)[0];
-    const now = Date.now();
-    const activeCount = liveAds.filter(a => a.blockSize === ad.blockSize).length;
-
-    if (activeCount < LIMITS[ad.blockSize]) {
-      ad.status = 'LIVE';
+    let placed = '';
+    runAction('approve', adId, ad => {
+      takeFrom(pendingAds, adId);
+      const now = Date.now();
       ad.approvedAt = now;
-      ad.expiresAt = now + 24 * 3600 * 1000;
-      liveAds.push(ad);
-      if (FH.toast) FH.toast(`Approved! "${ad.headline}" (${ad.blockSize}) is now LIVE.`);
-    } else {
-      ad.status = 'QUEUED';
-      ad.approvedAt = now;
-      ad.queuedAt = now;
-      queuedAds.push(ad);
-      const queuePos = queuedAds.filter(q => q.blockSize === ad.blockSize).length;
-      if (FH.toast) FH.toast(`Approved! ${ad.blockSize} slots full. Placed at #${queuePos} in waiting queue.`);
-    }
-
-    saveState();
-    if (FH.db && typeof FH.db.updateAd === 'function') {
-      FH.db.updateAd(ad.id, {
-        status: ad.status,
-        approved_at: ad.approvedAt || null,
-        queued_at: ad.queuedAt || null,
-        expires_at: ad.expiresAt || null
-      }).catch(err => console.warn('[FH.adWall] Could not update ad status in DB:', err));
-    }
-    renderAdmin();
-    renderWall();
+      if (liveAds.filter(a => a.blockSize === ad.blockSize).length < LIMITS[ad.blockSize]) {
+        ad.status = 'LIVE'; ad.expiresAt = now + TTL; liveAds.push(ad); placed = 'live';
+      } else {
+        ad.status = 'QUEUED'; ad.queuedAt = now; queuedAds.push(ad); placed = 'queued';
+      }
+    }, ad => {
+      if (serverMode) return t('approvedLive', { h: ad.headline });
+      return placed === 'queued'
+        ? t('approvedQueued', { size: ad.blockSize, pos: queuedAds.filter(q => q.blockSize === ad.blockSize).length })
+        : t('approvedLive', { h: ad.headline });
+    });
   }
 
   function rejectAd(adId) {
-    const idx = pendingAds.findIndex(a => a.id === adId);
-    if (idx !== -1) {
-      const removed = pendingAds.splice(idx, 1)[0];
-      saveState();
-      if (FH.db && typeof FH.db.deleteAd === 'function') {
-        FH.db.deleteAd(removed.id).catch(err => console.warn('[FH.adWall] Could not delete ad in DB:', err));
-      }
-      renderAdmin();
-      if (FH.toast) FH.toast(`Rejected ad: "${removed.headline}".`);
-    }
+    const ad = findAd(adId);
+    if (!ad) return;
+    confirmDialog({ title: t('cRejectT'), body: t('cRejectB', { h: ad.headline }), yes: t('cRejectY'), no: t('keep') }, () =>
+      runAction('reject', adId, () => { takeFrom(pendingAds, adId); }, a => t('rejected', { h: a.headline })));
   }
 
   function forceExpireAd(adId) {
-    const ad = liveAds.find(a => a.id === adId);
-    if (ad) {
-      ad.expiresAt = Date.now() - 1000;
-      checkExpirations();
-    }
+    const ad = findAd(adId);
+    if (!ad) return;
+    confirmDialog({ title: t('cExpireT'), body: t('cExpireB', { h: ad.headline }), yes: t('cExpireY'), no: t('keep') }, () =>
+      runAction('expire', adId, a => { a.expiresAt = Date.now() - 1000; checkExpirations(); }, () => t('expiredToast')));
   }
 
   function forcePromoteQueue(adId) {
-    const idx = queuedAds.findIndex(q => q.id === adId);
-    if (idx === -1) return;
-
-    const ad = queuedAds.splice(idx, 1)[0];
-    const now = Date.now();
-    ad.status = 'LIVE';
-    ad.approvedAt = now;
-    ad.expiresAt = now + 24 * 3600 * 1000;
-    liveAds.push(ad);
-
-    saveState();
-    if (FH.db && typeof FH.db.updateAd === 'function') {
-      FH.db.updateAd(ad.id, {
-        status: ad.status,
-        approved_at: ad.approvedAt || null,
-        expires_at: ad.expiresAt || null
-      }).catch(err => console.warn('[FH.adWall] Could not promote ad in DB:', err));
-    }
-    renderAdmin();
-    renderWall();
-    if (FH.toast) FH.toast(`Promoted "${ad.headline}" (${ad.blockSize}) to LIVE.`);
+    runAction('promote', adId, ad => {
+      takeFrom(queuedAds, adId);
+      ad.status = 'LIVE'; ad.approvedAt = Date.now(); ad.expiresAt = ad.approvedAt + TTL;
+      liveAds.push(ad);
+    }, ad => t('promoted', { h: ad.headline }));
   }
 
   function deleteFromQueue(adId) {
-    const idx = queuedAds.findIndex(q => q.id === adId);
-    if (idx !== -1) {
-      const removed = queuedAds.splice(idx, 1)[0];
-      saveState();
-      if (FH.db && typeof FH.db.deleteAd === 'function') {
-        FH.db.deleteAd(removed.id).catch(err => console.warn('[FH.adWall] Could not delete queued ad in DB:', err));
+    const ad = findAd(adId);
+    if (!ad) return;
+    confirmDialog({ title: t('cRemoveT'), body: t('cRemoveB', { h: ad.headline }), yes: t('cRemoveY'), no: t('keep') }, () =>
+      runAction('remove', adId, () => { takeFrom(queuedAds, adId); }, a => t('removedToast', { h: a.headline })));
+  }
+
+  async function toggleAutoApprove(checked) {
+    const value = Boolean(checked);
+    if (serverMode) {
+      try {
+        await FH.db.setAdSettings(value);
+        autoApproveSetting = value;
+      } catch (e) {
+        toast(t('actionFailed', { err: e.message }));
       }
-      renderAdmin();
-      if (FH.toast) FH.toast(`Deleted "${removed.headline}" from queue.`);
+    } else {
+      autoApproveSetting = value;
+      saveState();
+    }
+    renderAdmin();
+    toast(t(autoApproveSetting ? 'modeAutoOn' : 'modeManualOn'));
+  }
+
+  function demoAction() {
+    if (serverMode) return;
+    if (hasDemo()) {
+      confirmDialog({ title: t('cDemoDelT'), body: t('cDemoDelB'), yes: t('cDemoDelY'), no: t('keep') }, clearDemoAds);
+    } else {
+      confirmDialog({ title: t('cDemoAddT'), body: t('cDemoAddB'), yes: t('cDemoAddY'), danger: false }, loadDemoAds);
     }
   }
 
   function setAdminTab(tab) {
     activeAdminTab = tab;
-    const tabs = document.querySelectorAll('[data-admin-tab]');
-    tabs.forEach(t => {
-      if (t.getAttribute('data-admin-tab') === tab) {
-        t.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-brand text-white shadow-md shadow-brand/25 transition flex items-center gap-1.5';
-      } else {
-        t.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-[#0c233f] border border-[#14355f] transition flex items-center gap-1.5';
-      }
+    document.querySelectorAll('[data-admin-tab]').forEach(el => {
+      const on = el.getAttribute('data-admin-tab') === tab;
+      el.setAttribute('aria-selected', on);
+      el.className = `px-3 py-2 rounded-xl text-xs transition flex items-center gap-1.5 ${on ? 'font-bold bg-brand text-white shadow-md shadow-brand/25' : 'font-semibold text-slate-300 hover:text-white bg-[#0c233f] border border-[#14355f]'}`;
     });
     renderAdmin();
   }
 
-  function resetSampleSeed() {
-    seedInitialData();
-    renderWall();
-    renderAdmin();
-    if (FH.toast) FH.toast('🔄 Re-seeded sample ads data for testing.');
+  /* ------------------------------------------------------------- submit form */
+  function requireSignIn(next) {
+    const user = FH.auth ? FH.auth.getUser() : null;
+    const token = FH.auth ? FH.auth.getToken() : null;
+    if (user && token) return user;
+    if (FH.auth) FH.auth.openAuthModal(next, t('signInPrompt'));
+    return null;
   }
 
-  // Navigation & Routing
-  function openPromoWall() {
-    location.hash = '#/promo-wall';
+  const spotAreaOf = spot => (spot && (spot.address || spot.area)) || t('dhaka');
+
+  function slotHint(size) {
+    const live = liveAds.filter(a => a.blockSize === size).length;
+    const free = LIMITS[size] - live;
+    if (free > 0) return { text: t('slotsFree', { n: num(free) }), full: false };
+    const waiting = (serverMode && !isAdmin && serverQueueCounts) ? (serverQueueCounts[size] || 0) : queuedAds.filter(q => q.blockSize === size).length;
+    return { text: t('slotsFull', { n: num(waiting) }), full: true };
   }
+
+  function openSubmitModal() {
+    const user = requireSignIn(() => FH.adWall.openSubmitModal());
+    if (!user) return;
+    const modal = document.querySelector('#modal');
+    if (!modal) return;
+
+    const spots = (FH.store && FH.store.S && FH.store.S.spots) ? FH.store.S.spots : [];
+    const firstSpot = spots[0] || null;
+    const inputCls = 'w-full bg-[#0c233f] border border-[#14355f] rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-brand';
+    const labelCls = 'block font-bold text-slate-200 mb-1';
+    const sizeCard = (val, name, desc) => {
+      const h = slotHint(val);
+      return `
+        <label class="cursor-pointer">
+          <input type="radio" name="blockSize" value="${val}" class="peer sr-only" ${val === '1x1' ? 'checked' : ''}>
+          <div class="ad-choice border border-[#14355f] peer-checked:border-brand peer-checked:bg-brand/10 p-2.5 rounded-xl transition text-center space-y-0.5">
+            <div class="font-bold text-white text-sm">${esc(name)}</div>
+            <div class="text-xs text-slate-400">${esc(desc)}</div>
+            <div class="text-[11px] font-bold ${h.full ? 'text-amber-400' : 'text-emerald-400'}">${esc(h.text)}</div>
+          </div>
+        </label>`;
+    };
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    modal.innerHTML = `
+      <div class="ad-modal-panel bg-[#07192f] border border-[#1b3d6a] w-full max-w-4xl max-h-[92dvh] rounded-2xl shadow-2xl overflow-hidden flex flex-col z-[2100]" role="dialog" aria-modal="true" aria-label="${esc(t('formTitle'))}">
+        <div class="px-4 md:px-5 py-3 border-b border-[#14355f] flex items-center justify-between gap-3 bg-[#0c233f]">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center font-black shrink-0"><i class="fa-solid fa-bullhorn text-sm" aria-hidden="true"></i></div>
+            <div class="min-w-0">
+              <h3 class="text-base font-black text-white leading-tight">${esc(t('formTitle'))}</h3>
+              <p class="text-xs text-slate-400 truncate">${esc(t('postingAs'))} <span class="text-brand font-semibold">${esc(user.email)}</span></p>
+            </div>
+          </div>
+          <button type="button" class="text-slate-400 hover:text-white text-3xl leading-none w-11 h-11 shrink-0" data-adw="close-modal" aria-label="${esc(t('close'))}">&times;</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 md:p-6 custom-scrollbar">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <form id="adSubmitForm" class="lg:col-span-7 space-y-4 text-sm" novalidate>
+              <div>
+                <label class="${labelCls}" for="formSpotSelect">${esc(t('selSpot'))}</label>
+                <select id="formSpotSelect" class="${inputCls}">
+                  <option value="__custom__" ${firstSpot ? '' : 'selected'}>${esc(t('customSpot'))}</option>
+                  ${spots.map((s, i) => `<option value="${esc(s.id)}" ${i === 0 ? 'selected' : ''}>${esc(s.name)} (${esc(s.type)})</option>`).join('')}
+                </select>
+              </div>
+
+              <div id="formCustomSpotFields" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div><label class="${labelCls}" for="formCustomName">${esc(t('vendorName'))}</label><input type="text" id="formCustomName" maxlength="80" placeholder="${esc(t('vendorNamePh'))}" class="${inputCls}"></div>
+                <div><label class="${labelCls}" for="formCustomArea">${esc(t('vendorArea'))}</label><input type="text" id="formCustomArea" maxlength="80" placeholder="${esc(t('vendorAreaPh'))}" class="${inputCls}"></div>
+              </div>
+
+              <fieldset>
+                <legend class="${labelCls} mb-1.5">${esc(t('chooseSize'))}</legend>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  ${sizeCard('1x1', t('sizeSquare'), t('sizeSquareD'))}${sizeCard('2x1', t('sizeWide'), t('sizeWideD'))}${sizeCard('1x2', t('sizeTall'), t('sizeTallD'))}${sizeCard('2x2', t('sizeHero'), t('sizeHeroD'))}
+                </div>
+              </fieldset>
+
+              <div>
+                <label class="${labelCls}" for="formCategory">${esc(t('offerCat'))}</label>
+                <select id="formCategory" class="${inputCls}">${CATEGORIES.map(c => `<option value="${esc(c)}">${esc(catLabel(c))}</option>`).join('')}</select>
+              </div>
+
+              <fieldset>
+                <legend class="${labelCls} mb-1.5">${esc(t('presets'))}</legend>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  ${PRESETS.map((p, i) => `
+                    <label class="cursor-pointer">
+                      <input type="radio" name="preset" value="${p.id}" class="peer sr-only" ${i === 0 ? 'checked' : ''}>
+                      <div class="ad-choice border border-[#14355f] peer-checked:border-brand peer-checked:ring-1 peer-checked:ring-brand p-2 rounded-xl transition flex items-center gap-2 bg-[#0c233f]">
+                        <span class="w-7 h-7 rounded-md bg-gradient-to-br ${p.sampleBg} flex items-center justify-center text-white text-xs shrink-0"><i class="fa-solid ${p.icon}" aria-hidden="true"></i></span>
+                        <span class="min-w-0"><span class="block font-bold text-white text-xs truncate">${esc(presetName(p))}</span><span class="block text-[11px] text-slate-400 truncate">${esc(p.desc)}</span></span>
+                      </div>
+                    </label>`).join('')}
+                </div>
+              </fieldset>
+
+              <div><label class="${labelCls}" for="formHeadline">${esc(t('headline'))}</label><input type="text" id="formHeadline" required maxlength="60" placeholder="${esc(t('headlinePh'))}" class="${inputCls}"></div>
+              <div><label class="${labelCls}" for="formSubtext">${esc(t('subtext'))}</label><textarea id="formSubtext" rows="2" maxlength="150" placeholder="${esc(t('subtextPh'))}" class="${inputCls}"></textarea></div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="${labelCls}" for="formHighlightTag">${esc(t('tagLabel'))}</label>
+                  <input type="text" id="formHighlightTag" maxlength="20" placeholder="${esc(t('tagPh'))}" value="50% OFF" class="${inputCls}">
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    ${['30% OFF', 'BOGO', 'COMBO ৳199', 'HOT DEAL'].map(tag => `<button type="button" data-adw="tag" data-tag="${esc(tag)}" class="ad-chip text-xs px-2.5 py-1.5 rounded-lg border border-[#14355f] text-slate-300 hover:text-brand hover:border-brand transition">${esc(tag)}</button>`).join('')}
+                  </div>
+                </div>
+                <div><label class="${labelCls}" for="formPromoCode">${esc(t('promoLabel'))}</label><input type="text" id="formPromoCode" maxlength="20" placeholder="${esc(t('promoPh'))}" class="${inputCls} uppercase font-mono"></div>
+              </div>
+            </form>
+
+            <div id="adPreviewPanel" class="hidden lg:block lg:col-span-5 bg-[#0c233f] border border-[#14355f] rounded-2xl p-4 lg:sticky lg:top-0 space-y-3">
+              <div class="flex items-center justify-between text-xs pb-2 border-b border-[#14355f]">
+                <span class="font-extrabold text-white flex items-center gap-1.5"><i class="fa-solid fa-eye text-brand" aria-hidden="true"></i> ${esc(t('livePreview'))}</span>
+                <span class="text-[11px] text-slate-400">${esc(t('previewNote'))}</span>
+              </div>
+              <div class="min-h-[240px] flex items-center justify-center bg-[#07192f] border border-[#14355f] rounded-xl p-3">
+                <div id="livePreviewContainer" class="ad-preview-wrapper preview-size-1x1" inert></div>
+              </div>
+              <div class="text-xs text-slate-400 bg-[#07192f] p-2.5 rounded-xl border border-[#14355f] space-y-1">
+                <div class="font-bold text-slate-200 flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-amber-400" aria-hidden="true"></i> ${esc(t('rule24'))}</div>
+                <p>${esc(t('rule24Body'))}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-4 md:px-5 py-3 border-t border-[#14355f] bg-[#0c233f] flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold ${autoApproveSetting ? 'text-emerald-400' : 'text-amber-400'} hidden sm:block">
+            <i class="fa-solid ${autoApproveSetting ? 'fa-bolt' : 'fa-shield-halved'}" aria-hidden="true"></i> ${esc(t(autoApproveSetting ? 'instant' : 'moderated'))}
+          </div>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" data-adw="preview-toggle" class="lg:hidden px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-200 bg-[#07192f] border border-[#14355f]"><i class="fa-solid fa-eye mr-1" aria-hidden="true"></i><span data-preview-label>${esc(t('preview'))}</span></button>
+            <button type="button" class="px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:text-white bg-[#07192f] border border-[#14355f] transition" data-adw="close-modal">${esc(t('cancel'))}</button>
+            <button type="submit" form="adSubmitForm" id="adSubmitBtn" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-brand hover:bg-brand-hover text-white shadow-lg shadow-brand/30 transition flex items-center gap-1.5 active:scale-95"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> <span>${esc(t('submit'))}</span></button>
+          </div>
+        </div>
+      </div>`;
+
+    const form = modal.querySelector('#adSubmitForm');
+    const spotSel = modal.querySelector('#formSpotSelect');
+    const customFields = modal.querySelector('#formCustomSpotFields');
+    const headline = modal.querySelector('#formHeadline');
+    const subtext = modal.querySelector('#formSubtext');
+    let autoHeadline = true; // keep the suggested headline in step with the chosen spot until the user types
+
+    form.addEventListener('submit', e => { e.preventDefault(); handleFormSubmit(); });
+    form.addEventListener('input', updateLivePreview);
+    form.addEventListener('change', updateLivePreview);
+    headline.addEventListener('input', () => { autoHeadline = false; });
+
+    const syncSpot = () => {
+      const custom = spotSel.value === '__custom__';
+      customFields.classList.toggle('hidden', !custom);
+      if (autoHeadline) {
+        const spot = custom ? null : (FH.store && FH.store.get ? FH.store.get(spotSel.value) : null);
+        headline.value = spot ? (lang() === 'bn' ? `${spot.name}-এ বিশেষ ছাড়` : `Special Discount at ${spot.name}`) : '';
+      }
+      updateLivePreview();
+    };
+    spotSel.addEventListener('change', syncSpot);
+    if (!subtext.value && firstSpot) subtext.value = lang() === 'bn' ? 'সতেজ, খাঁটি স্ট্রিট ফুডের কম্বো। ২৪ ঘণ্টার সীমিত অফার!' : 'Enjoy freshly prepared authentic street food combos. Limited time 24h offer!';
+    syncSpot();
+  }
+
+  function readSpot() {
+    const sel = document.querySelector('#formSpotSelect')?.value;
+    if (sel === '__custom__' || !sel) {
+      return {
+        spotId: null,
+        spotName: document.querySelector('#formCustomName')?.value?.trim() || '',
+        spotArea: document.querySelector('#formCustomArea')?.value?.trim() || t('dhaka')
+      };
+    }
+    const spot = FH.store && FH.store.get ? FH.store.get(sel) : null;
+    return { spotId: sel, spotName: spot ? spot.name : '', spotArea: spotAreaOf(spot) };
+  }
+
+  function updateLivePreview() {
+    const box = document.querySelector('#livePreviewContainer');
+    if (!box) return;
+    const val = (sel, d) => document.querySelector(sel)?.value || d;
+    const blockSize = document.querySelector('input[name="blockSize"]:checked')?.value || '1x1';
+    const s = readSpot();
+    box.className = `ad-preview-wrapper preview-size-${blockSize}`;
+    box.innerHTML = renderAdCard({
+      id: 'preview', spotId: s.spotId, spotName: s.spotName || t('vendorName'), spotArea: s.spotArea, blockSize,
+      category: val('#formCategory', CATEGORIES[0]),
+      preset: document.querySelector('input[name="preset"]:checked')?.value || 'fire',
+      headline: val('#formHeadline', t('headlinePh')),
+      subtext: val('#formSubtext', t('subtextPh')),
+      highlightTag: val('#formHighlightTag', 'OFFER'),
+      promoCode: val('#formPromoCode', '').toUpperCase(),
+      expiresAt: Date.now() + TTL
+    }, { preview: true });
+  }
+
+  function togglePreviewSheet() {
+    const panel = document.querySelector('#adPreviewPanel');
+    if (!panel) return;
+    const open = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !open);
+    panel.classList.toggle('ad-preview-sheet', open);
+    const lbl = document.querySelector('[data-preview-label]');
+    if (lbl) lbl.textContent = t(open ? 'hidePreview' : 'preview');
+    if (open) updateLivePreview();
+  }
+
+  async function handleFormSubmit() {
+    const user = requireSignIn(() => FH.adWall.openSubmitModal());
+    if (!user) { toast(t('needSignIn')); return; }
+
+    const val = sel => document.querySelector(sel)?.value?.trim() || '';
+    const headline = val('#formHeadline');
+    const spot = readSpot();
+    if (!headline) { toast(t('needHeadline')); document.querySelector('#formHeadline')?.focus(); return; }
+    if (!spot.spotName) { toast(t('needName')); document.querySelector('#formCustomName')?.focus(); return; }
+
+    const blockSize = document.querySelector('input[name="blockSize"]:checked')?.value || '1x1';
+    const now = Date.now();
+    const newAd = {
+      id: 'ad-' + now + '-' + Math.random().toString(36).slice(2, 8),
+      spotId: spot.spotId, spotName: spot.spotName, spotArea: spot.spotArea,
+      blockSize,
+      category: val('#formCategory') || CATEGORIES[0],
+      preset: document.querySelector('input[name="preset"]:checked')?.value || 'fire',
+      headline, subtext: val('#formSubtext'),
+      highlightTag: val('#formHighlightTag') || 'OFFER',
+      promoCode: val('#formPromoCode').toUpperCase() || null,
+      creatorEmail: user.email, submittedAt: now, approvedAt: null, queuedAt: null, expiresAt: null
+    };
+
+    const btn = document.querySelector('#adSubmitBtn');
+    if (btn) { btn.disabled = true; btn.classList.add('opacity-60'); btn.querySelector('span').textContent = t('submitting'); }
+
+    if (serverMode) {
+      try {
+        const saved = await FH.db.createAd(newAd); // server decides LIVE / QUEUED / PENDING
+        await syncRemoteAds();
+        announcePlacement(saved && saved.status, blockSize, saved);
+        FH.closeModal();
+        openMyAds();
+      } catch (e) {
+        toast(t('postFailed', { err: e.message }));
+        if (btn) { btn.disabled = false; btn.classList.remove('opacity-60'); btn.querySelector('span').textContent = t('submit'); }
+      }
+      return;
+    }
+
+    // Offline demo mode: placement is decided locally.
+    if (autoApproveSetting) {
+      newAd.approvedAt = now;
+      if (liveAds.filter(a => a.blockSize === blockSize).length < LIMITS[blockSize]) {
+        newAd.status = 'LIVE'; newAd.expiresAt = now + TTL; liveAds.push(newAd);
+      } else {
+        newAd.status = 'QUEUED'; newAd.queuedAt = now; queuedAds.push(newAd);
+      }
+    } else {
+      newAd.status = 'PENDING_APPROVAL';
+      pendingAds.push(newAd);
+    }
+    saveState();
+    announcePlacement(newAd.status, blockSize, null);
+    FH.closeModal();
+    renderAll();
+    openMyAds();
+  }
+
+  function announcePlacement(status, size, saved) {
+    if (status === 'LIVE') toast(t('postedLive'));
+    else if (status === 'QUEUED') toast(t('postedQueued', { size, pos: (saved && saved.queuePosition) || queuedAds.filter(q => q.blockSize === size).length }));
+    else toast(t('postedPending'));
+  }
+
+  /* ------------------------------------------------------------------ My Ads */
+  async function openMyAds() {
+    const user = requireSignIn(() => FH.adWall.openMyAds());
+    if (!user) return;
+    const modal = document.querySelector('#modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    let mine = [];
+    try {
+      if (serverMode && FH.db.listMyAds) {
+        mine = (await FH.db.listMyAds()).ads || [];
+      } else {
+        const email = (user.email || '').toLowerCase();
+        mine = [...liveAds, ...queuedAds, ...pendingAds].filter(a => (a.creatorEmail || '').toLowerCase() === email);
+        mine.forEach(a => { if (a.status === 'QUEUED') a.queuePosition = queuedAds.filter(q => q.blockSize === a.blockSize).indexOf(a) + 1; });
+      }
+    } catch (e) {
+      mine = [];
+    }
+
+    const chip = ad => {
+      const map = {
+        LIVE: ['stLive', 'bg-emerald-950 border-emerald-500/50 text-emerald-300'],
+        QUEUED: ['stQueued', 'bg-sky-950 border-sky-500/50 text-sky-300'],
+        PENDING_APPROVAL: ['stPending', 'bg-amber-950 border-amber-500/50 text-amber-300'],
+        EXPIRED: ['stExpired', 'bg-slate-800 border-slate-500/50 text-slate-300'],
+        REJECTED: ['stRejected', 'bg-rose-950 border-rose-500/50 text-rose-300'],
+        REMOVED: ['stRemoved', 'bg-slate-800 border-slate-500/50 text-slate-300']
+      };
+      const [k, c] = map[ad.status] || ['stExpired', map.EXPIRED[1]];
+      return `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${c}">${esc(t(k))}</span>`;
+    };
+    const detail = ad => {
+      if (ad.status === 'LIVE') return `<span class="font-mono" data-my-timer-id="${esc(ad.id)}">${esc(t('timeLeft', { t: formatCountdown(Math.max(0, (ad.expiresAt || 0) - Date.now())) }))}</span>`;
+      if (ad.status === 'QUEUED') return esc(t('queuePos', { n: num(ad.queuePosition || 1), size: sizeName(ad.blockSize) }));
+      return esc(t('submittedAt', { t: new Date(ad.submittedAt).toLocaleString() }));
+    };
+
+    modal.innerHTML = `
+      <div class="ad-modal-panel bg-[#07192f] border border-[#1b3d6a] w-full max-w-xl max-h-[88dvh] rounded-2xl shadow-2xl overflow-hidden flex flex-col" role="dialog" aria-modal="true" aria-label="${esc(t('myAdsTitle'))}">
+        <div class="px-4 py-3 border-b border-[#14355f] flex items-center justify-between bg-[#0c233f]">
+          <h3 class="text-base font-black text-white flex items-center gap-2"><i class="fa-solid fa-rectangle-ad text-brand" aria-hidden="true"></i> ${esc(t('myAdsTitle'))}</h3>
+          <button type="button" class="text-slate-400 hover:text-white text-3xl leading-none w-11 h-11" data-adw="close-modal" aria-label="${esc(t('close'))}">&times;</button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
+          ${!mine.length ? `<p class="text-sm text-slate-400 text-center py-8">${esc(t('myAdsEmpty'))}</p>` : mine.map(ad => `
+            <div class="bg-[#0c233f] border border-[#14355f] rounded-xl p-3 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0"><div class="text-sm font-bold text-white truncate">${esc(ad.headline)}</div><div class="text-xs text-slate-400 truncate">${esc(ad.spotName)} • ${esc(ad.blockSize)} • ${esc(catLabel(ad.category))}</div></div>
+                ${chip(ad)}
+              </div>
+              <div class="flex items-center justify-between gap-2 text-xs text-slate-300">
+                <span>${detail(ad)}</span>
+                <span class="flex gap-2">
+                  ${ad.status === 'LIVE' ? `<button type="button" data-adw="map-ad" data-ad-id="${esc(ad.id)}" class="px-3 py-2 rounded-lg border border-[#14355f] text-slate-200 hover:text-brand hover:border-brand transition"><i class="fa-solid fa-location-dot mr-1" aria-hidden="true"></i>${esc(t('viewShort'))}</button>` : ''}
+                  ${ad.status === 'PENDING_APPROVAL' || ad.status === 'QUEUED' ? `<button type="button" data-adw="withdraw" data-ad-id="${esc(ad.id)}" data-headline="${esc(ad.headline)}" class="px-3 py-2 rounded-lg border border-rose-500/40 text-rose-300 hover:bg-rose-950 transition">${esc(t('withdraw'))}</button>` : ''}
+                </span>
+              </div>
+            </div>`).join('')}
+        </div>
+        <div class="px-4 py-3 border-t border-[#14355f] bg-[#0c233f] flex justify-end gap-2">
+          <button type="button" data-adw="close-modal" class="px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 bg-[#07192f] border border-[#14355f]">${esc(t('close'))}</button>
+          <button type="button" data-adw="post" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-brand text-white"><i class="fa-solid fa-plus-circle mr-1" aria-hidden="true"></i>${esc(t('postAnother'))}</button>
+        </div>
+      </div>`;
+    modal._myAds = mine;
+  }
+
+  function withdrawAd(adId, headline) {
+    confirmDialog({ title: t('withdrawTitle'), body: t('withdrawBody', { h: headline }), yes: t('withdraw'), no: t('keep') }, async () => {
+      try {
+        if (serverMode) {
+          await FH.db.deleteAd(adId);
+          await syncRemoteAds();
+        } else {
+          takeFrom(pendingAds, adId) || takeFrom(queuedAds, adId);
+          saveState();
+          renderAll();
+        }
+        toast(t('withdrawn'));
+        openMyAds();
+      } catch (e) {
+        toast(t('actionFailed', { err: e.message }));
+      }
+    });
+  }
+
+  /* -------------------------------------------------------------- navigation */
+  function openPromoWall() { location.hash = '#/promo-wall'; }
 
   function closePromoWall() {
-    if (location.hash === '#/promo-wall' || location.hash === '#promo-wall') {
-      location.hash = '';
-    } else {
-      handleRoute();
-    }
+    if (location.hash === '#/promo-wall' || location.hash === '#promo-wall') location.hash = '';
+    else handleRoute();
   }
 
   function closeAdmin() {
-    if (location.hash === '#/admin' || location.hash === '#admin') {
-      location.hash = '';
-    } else {
-      location.href = '/';
-    }
+    if (location.hash === '#/admin' || location.hash === '#admin') location.hash = '';
+    else location.href = '/';
   }
 
   function handleRoute() {
     const hash = location.hash;
-    const pathname = location.pathname;
-    const isAdmin = hash === '#/admin' || hash === '#admin' || pathname === '/admin' || pathname.endsWith('/admin');
-    const isPromoWall = hash === '#/promo-wall' || hash === '#promo-wall';
-
+    const path = location.pathname;
+    const isAdminRoute = hash === '#/admin' || hash === '#admin' || path === '/admin' || path.endsWith('/admin');
+    const isWall = hash === '#/promo-wall' || hash === '#promo-wall';
     const wall = document.querySelector('#promoWallView');
-    const admin = document.querySelector('#adminView');
+    const adminEl = document.querySelector('#adminView');
 
-    if (isAdmin) {
+    if (isAdminRoute) {
       if (wall) wall.classList.add('hidden');
-      if (admin) admin.classList.remove('hidden');
+      if (adminEl) adminEl.classList.remove('hidden');
       renderAdmin();
-    } else if (isPromoWall) {
-      if (admin) admin.classList.add('hidden');
+      syncRemoteAds();
+    } else if (isWall) {
+      if (adminEl) adminEl.classList.add('hidden');
       if (wall) wall.classList.remove('hidden');
       renderWall();
+      syncRemoteAds();
     } else {
       if (wall) wall.classList.add('hidden');
-      if (admin) admin.classList.add('hidden');
+      if (adminEl) adminEl.classList.add('hidden');
     }
   }
 
-  // Card Action: View On Map
   function viewOnMap(spotId, spotName, spotArea) {
     closePromoWall();
-
-    // Reset hash if needed
-    if (location.hash) {
-      try { history.replaceState(null, '', location.pathname); } catch (e) {}
-    }
-
-    if (spotId && spotId !== 'null' && spotId !== 'undefined' && FH.store) {
+    if (location.hash) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } }
+    if (spotId && FH.store) {
       const spot = FH.store.get(spotId);
       if (spot) {
         FH.store.select(spotId);
-        if (FH.map && typeof FH.map.focus === 'function') {
-          setTimeout(() => FH.map.focus(spot), 250);
-        }
+        if (FH.map && typeof FH.map.focus === 'function') setTimeout(() => FH.map.focus(spot), 250);
         return;
       }
     }
+    toast(`${spotName} (${spotArea}) — ${t('roadside')}`);
+  }
 
-    // Custom spot or unmapped spot
-    if (FH.toast) {
-      FH.toast(`${spotName} (${spotArea}) — Roadside spot in Dhaka`);
+  function copyCode(code) {
+    if (!code) return;
+    const done = () => toast(t('copied', { code }));
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, () => toast(t('codeIs', { code })));
+    else toast(t('codeIs', { code }));
+  }
+
+  /* ------------------------------------------------------ delegated handlers */
+  function handleAction(el) {
+    const id = el.dataset.adId;
+    switch (el.dataset.adw) {
+      case 'map': { const ad = findAd(id); if (ad) viewOnMap(ad.spotId, ad.spotName, ad.spotArea); break; }
+      case 'map-ad': {
+        const ad = ((document.querySelector('#modal') || {})._myAds || []).find(a => a.id === id);
+        if (ad) { FH.closeModal(); viewOnMap(ad.spotId, ad.spotName, ad.spotArea); }
+        break;
+      }
+      case 'copy': copyCode(el.dataset.code); break;
+      case 'filter': activeFilter = el.dataset.cat; renderWall(); break;
+      case 'tag': {
+        const input = document.querySelector('#formHighlightTag');
+        if (input) { input.value = el.dataset.tag; updateLivePreview(); }
+        break;
+      }
+      case 'preview-toggle': togglePreviewSheet(); break;
+      case 'close-modal': FH.closeModal(); break;
+      case 'post': openSubmitModal(); break;
+      case 'withdraw': withdrawAd(id, el.dataset.headline || ''); break;
+      case 'approve': approveAd(id); break;
+      case 'reject': rejectAd(id); break;
+      case 'expire': forceExpireAd(id); break;
+      case 'promote': forcePromoteQueue(id); break;
+      case 'remove': deleteFromQueue(id); break;
+      case 'admin-signin': if (FH.auth) FH.auth.openAuthModal(() => syncRemoteAds()); break;
+      default: break;
     }
   }
 
-  // Copy Promo Code
-  function copyCode(code) {
-    if (!code) return;
-    navigator.clipboard.writeText(code).then(() => {
-      if (FH.toast) FH.toast(`Copied promo code: ${code}`);
-    }).catch(() => {
-      if (FH.toast) FH.toast(`Code: ${code}`);
+  document.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest('[data-adw]');
+    if (el) handleAction(el);
+  });
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.ad-card-link[data-adw]')) {
+      e.preventDefault();
+      handleAction(e.target);
+    }
+  });
+
+  /* -------------------------------------------------- static (HTML) strings */
+  function applyStatic() {
+    document.querySelectorAll('[data-adt]').forEach(el => { el.textContent = t(el.getAttribute('data-adt')); });
+    document.querySelectorAll('[data-adt-title]').forEach(el => {
+      const v = t(el.getAttribute('data-adt-title'));
+      el.title = v; el.setAttribute('aria-label', v);
     });
   }
 
-  // Sync remote DB ads into local state
-  function syncRemoteAds() {
-    if (!FH.db || typeof FH.db.listAds !== 'function') return;
-    FH.db.listAds().then(res => {
-      if (!res || !Array.isArray(res.ads) || !res.ads.length) return;
-      const remoteById = new Map(res.ads.map(a => [a.id, a]));
-      const mergeInto = (arr) => arr.filter(a => !remoteById.has(a.id));
-      liveAds = mergeInto(liveAds);
-      queuedAds = mergeInto(queuedAds);
-      pendingAds = mergeInto(pendingAds);
-      res.ads.forEach(a => {
-        if (a.status === 'LIVE') liveAds.push(a);
-        else if (a.status === 'QUEUED') queuedAds.push(a);
-        else if (a.status === 'PENDING_APPROVAL') pendingAds.push(a);
-      });
-      saveState();
-      renderWall();
-      renderAdmin();
-    }).catch(err => console.warn('[FH.adWall] Remote ads sync skipped:', err));
+  function onLanguageChange() {
+    applyStatic();
+    renderAll();
+    setAdminTab(activeAdminTab);
   }
 
-  // Initialize
+  /* -------------------------------------------------------------------- init */
   function init() {
     loadState();
+    if (FH.i18n && !FH.i18n._adWallHooked) {
+      FH.i18n._adWallHooked = true;
+      const orig = FH.i18n.apply;
+      FH.i18n.apply = function () { const r = orig.apply(this, arguments); try { onLanguageChange(); } catch (e) { /* ignore */ } return r; };
+    }
+    applyStatic();
     syncRemoteAds();
 
-    // Start 1-second auto-expiry interval
     if (countdownInterval) clearInterval(countdownInterval);
     countdownInterval = setInterval(checkExpirations, 1000);
+    setInterval(() => { if (!document.hidden && serverMode) syncRemoteAds(); }, 60000);
+    window.addEventListener('focus', () => { if (serverMode) syncRemoteAds(); });
 
-    // Initial Route check
     handleRoute();
     window.addEventListener('hashchange', handleRoute);
-
-    // Initial render
     renderWall();
   }
 
-  // Public Interface on FH
   FH.adWall = {
-    init,
-    openPromoWall,
-    closePromoWall,
-    closeAdmin,
-    openSubmitModal,
-    updateLivePreview,
-    handleFormSubmit,
-    viewOnMap,
-    copyCode,
-    fastForwardExpiry,
-    setFilter(cat) {
-      activeFilter = cat;
-      renderWall();
-    },
-    toggleAutoApprove,
-    approveAd,
-    rejectAd,
-    forceExpireAd,
-    forcePromoteQueue,
-    deleteFromQueue,
-    setAdminTab,
-    resetSampleSeed
+    init, openPromoWall, closePromoWall, closeAdmin, openSubmitModal, openMyAds,
+    updateLivePreview, handleFormSubmit, viewOnMap, copyCode,
+    setFilter(cat) { activeFilter = cat; renderWall(); },
+    toggleAutoApprove, approveAd, rejectAd, forceExpireAd, forcePromoteQueue, deleteFromQueue,
+    setAdminTab, demoAction
   };
 
-  // Run on DOM Ready
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();

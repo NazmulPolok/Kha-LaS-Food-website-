@@ -272,11 +272,11 @@
       return `
         <div class="py-2 flex items-start gap-2.5">
           <div class="w-5 h-5 rounded-full bg-slate-800 flex items-center justify-center shrink-0 mt-0.5 border border-slate-700">
-            <i class="${icon} text-[10px]"></i>
+            <i class="${icon} text-xs"></i>
           </div>
           <div class="flex-1 min-w-0">
             <p class="text-slate-200 font-medium leading-tight">${FH.esc(text)}</p>
-            ${dist ? `<span class="text-[10px] text-slate-400 font-mono mt-0.5 inline-block">${dist}</span>` : ''}
+            ${dist ? `<span class="text-xs text-slate-400 font-mono mt-0.5 inline-block">${dist}</span>` : ''}
           </div>
         </div>
       `;
@@ -308,10 +308,10 @@
 
     if (modeBadge) {
       if (isWalking) {
-        modeBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20';
+        modeBadge.className = 'px-2 py-0.5 rounded-full text-xs font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20';
         modeBadge.innerHTML = `<i class="fa-solid fa-person-walking mr-1"></i> ${isBn() ? 'হাঁটার পথ' : 'Walking'}`;
       } else {
-        modeBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand/10 text-brand border border-brand/20';
+        modeBadge.className = 'px-2 py-0.5 rounded-full text-xs font-bold bg-brand/10 text-brand border border-brand/20';
         modeBadge.innerHTML = `<i class="fa-solid fa-car mr-1"></i> ${isBn() ? 'ড্রাইভিং' : 'Driving'}`;
       }
     }
@@ -446,8 +446,8 @@
       if (list) list.classList.toggle('hidden', !isStepsOpen);
       if (chev) {
         chev.className = isStepsOpen
-          ? 'fa-solid fa-chevron-up text-brand text-[11px] transition-transform duration-200'
-          : 'fa-solid fa-chevron-down text-slate-400 text-[11px] transition-transform duration-200';
+          ? 'fa-solid fa-chevron-up text-brand text-xs transition-transform duration-200'
+          : 'fa-solid fa-chevron-down text-slate-400 text-xs transition-transform duration-200';
       }
     },
 

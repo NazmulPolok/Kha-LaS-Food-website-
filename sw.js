@@ -5,35 +5,25 @@
    Mapbox tiles/styles and API requests always go to the network
    (live data must not be cached as if it were static).
    ============================================================ */
-const SHELL_CACHE = 'khalas-shell-v25';
-const RUNTIME_CACHE = 'khalas-runtime-v25';
+// Bump CACHE_VERSION on each release. ASSET_V must match the ?v= used in index.html.
+const CACHE_VERSION = 'v26';
+const ASSET_V = '77';
+const SHELL_CACHE = 'khalas-shell-' + CACHE_VERSION;
+const RUNTIME_CACHE = 'khalas-runtime-' + CACHE_VERSION;
 
+const v = (path) => `${path}?v=${ASSET_V}`;
 const SHELL_FILES = [
   './',
   './index.html',
   './manifest.json',
-  './assets/css/styles.css?v=4',
-  './assets/css/tailwind.config.js',
-  './assets/js/config.js',
-  './assets/js/store.js',
-  './assets/js/db.js',
-  './assets/js/map-engine.js?v=4',
-  './assets/js/theme.js',
-  './assets/js/auth.js',
-  './assets/js/map.js?v=5',
-  './assets/js/directions.js?v=3',
-  './assets/js/filters.js',
-  './assets/js/booking.js',
-  './assets/js/delivery.js',
-  './assets/js/community.js',
-  './assets/js/gallery.js',
-  './assets/js/status.js',
-  './assets/js/reviews.js',
-  './assets/js/qr.js',
-  './assets/js/crowdsource.js',
-  './assets/js/pwa.js',
-  './assets/js/spot-modal.js?v=3',
-  './assets/js/app.js?v=6',
+  v('./assets/css/tailwind.css'),
+  v('./assets/css/styles.css'),
+  v('./assets/css/ad-wall.css'),
+  ...[
+    'config', 'i18n', 'store', 'db', 'map-engine', 'theme', 'auth', 'map', 'directions', 'filters',
+    'booking', 'delivery', 'community', 'gallery', 'status', 'reviews', 'qr', 'crowdsource', 'pwa',
+    'spot-modal', 'app', 'ad-wall'
+  ].map((n) => v(`./assets/js/${n}.js`)),
   './assets/images/icons/icon-192.png',
   './assets/images/icons/icon-512.png',
   './assets/images/icons/icon-maskable-512.png'
@@ -42,7 +32,9 @@ const SHELL_FILES = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL_CACHE)
-      .then((cache) => cache.addAll(SHELL_FILES))
+      .then((cache) => Promise.all(SHELL_FILES.map((url) =>
+        cache.add(url).catch((err) => console.warn('[SW] Skipped precache of', url, err))
+      )))
       .then(() => self.skipWaiting())
       .catch((err) => {
         console.warn('[SW] Precache incomplete:', err);
@@ -70,8 +62,7 @@ function isLiveHost(hostname) {
 }
 
 function isCdnHost(hostname) {
-  return hostname.includes('cdn.tailwindcss.com') ||
-    hostname.includes('cdn.jsdelivr.net') ||
+  return hostname.includes('cdn.jsdelivr.net') ||
     hostname.includes('cdnjs.cloudflare.com') ||
     hostname.includes('fonts.googleapis.com') ||
     hostname.includes('fonts.gstatic.com') ||
@@ -88,7 +79,7 @@ async function networkFirst(request) {
     }
     return response;
   } catch (err) {
-    return (await caches.match('./index.html')) ||
+    return (await caches.match('./index.html', { ignoreSearch: true })) ||
       (await caches.match('./')) ||
       new Response('Offline — open খাlLaas once while online to cache the app.', {
         status: 503,

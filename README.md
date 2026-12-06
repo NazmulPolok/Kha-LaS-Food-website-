@@ -1,4 +1,4 @@
-# খাLaS
+# খাlLaas
 
 “Find the cart. Feed the street.” A Dhaka food discovery map for roadside carts and community verified spots.
 
@@ -21,7 +21,7 @@ python -m uvicorn backend.main:app --reload
 
 Open <http://127.0.0.1:8000>. FastAPI serves the website and API. Interactive API documentation is at <http://127.0.0.1:8000/api/docs>.
 
-The local database uses `postgresql+psycopg://foodhub:foodhub@localhost:5432/foodhub`. Set `DATABASE_URL` in `.env` to use another PostgreSQL server. The included database password is for local development only.
+Set `POSTGRES_PASSWORD` in `.env` (compose.yaml refuses to start without it) and use the same password in `DATABASE_URL`. An existing database volume keeps the password it was first created with. Without SMTP, verification codes are printed in the server console; set `DEV_EXPOSE_OTP=true` only for local development to also return them from `/api/auth/send-otp`.
 
 If port 5432 is already in use, set `FOODHUB_DB_PORT=5433` before `docker compose up -d db` and use port 5433 in `DATABASE_URL`.
 

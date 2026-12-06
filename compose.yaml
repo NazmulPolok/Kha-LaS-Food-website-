@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: foodhub
       POSTGRES_USER: foodhub
-      POSTGRES_PASSWORD: foodhub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (and use it in DATABASE_URL)}
     ports:
       - "127.0.0.1:${FOODHUB_DB_PORT:-5432}:5432"
     volumes:

@@ -1,7 +1,7 @@
 # Claude AI Guidelines - FoodHub Map
 
 ## Project Vision
-খাLaS is an interactive, hyper-local food discovery SPA built for Bangladesh's food culture. It features Mapbox (with Leaflet fallback), 1-10 map scores, 1-5 star food + hygiene reviews, live vendor status, QR codes, PWA install, advance booking, delivery routing, and live spot community chat.
+খাlLaas is an interactive, hyper-local food discovery SPA built for Bangladesh's food culture. It features Mapbox (with Leaflet fallback), 1-10 map scores, 1-5 star food + hygiene reviews, live vendor status, QR codes, PWA install, advance booking, delivery routing, and live spot community chat.
 
 ## Coding Principles
 1. **Modular Vanilla JS**: Keep HTML/CSS/JS clean and split by feature. Use the FastAPI REST API and PostgreSQL for shared persistence; keep browser-only preferences in localStorage.

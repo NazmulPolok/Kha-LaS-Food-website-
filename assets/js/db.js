@@ -226,19 +226,23 @@
           headline: ad.headline,
           subtext: ad.subtext || '',
           highlight_tag: ad.highlightTag || '',
-          promo_code: ad.promoCode || '',
-          status: ad.status || 'PENDING_APPROVAL',
-          approved_at: ad.approvedAt || null,
-          queued_at: ad.queuedAt || null,
-          expires_at: ad.expiresAt || null
+          promo_code: ad.promoCode || ''
         })
       });
     },
 
-    async updateAd(adId, patch) {
-      return request(`/ads/${encodeURIComponent(adId)}`, {
-        method: 'PATCH',
-        body: JSON.stringify(patch)
+    // Admin moderation: action = approve | reject | promote | expire | remove
+    async adAction(adId, action) {
+      return request(`/ads/${encodeURIComponent(adId)}/action`, {
+        method: 'POST',
+        body: JSON.stringify({ action })
+      });
+    },
+
+    async setAdSettings(autoApprove) {
+      return request('/ads/settings', {
+        method: 'PUT',
+        body: JSON.stringify({ auto_approve: !!autoApprove })
       });
     },
 

@@ -30,7 +30,7 @@
               <div class="absolute inset-0 bg-gradient-to-t from-[#07192f]/80 via-transparent to-black/30 pointer-events-none"></div>
 
               <!-- Top photo counter badge -->
-              <div class="absolute top-3 left-3 bg-[#07192f]/80 backdrop-blur-sm text-white text-[11px] font-medium px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow border border-white/10">
+              <div class="absolute top-3 left-3 bg-[#07192f]/80 backdrop-blur-sm text-white text-xs font-medium px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow border border-white/10">
                 <i class="fa-solid fa-camera text-brand"></i>
                 <span id="gallery-counter">${activeIndex + 1} / ${photos.length}</span>
               </div>
@@ -43,7 +43,7 @@
               <!-- Bottom caption -->
               <div class="absolute bottom-3 inset-x-3 text-white text-xs flex items-center justify-between pointer-events-none">
                 <span class="font-medium drop-shadow truncate pr-2">Photo ${activeIndex + 1} of ${FH.esc(s.name)}</span>
-                <span class="text-[10px] text-slate-300 bg-black/60 px-2 py-0.5 rounded-full shrink-0">Click to expand</span>
+                <span class="text-xs text-slate-300 bg-black/60 px-2 py-0.5 rounded-full shrink-0">Click to expand</span>
               </div>
 
               <!-- Prev / Next arrows (if more than 1 photo) -->
@@ -134,7 +134,7 @@
 
             <!-- Main Large Image Container -->
             <div class="relative flex-1 w-full max-w-4xl flex items-center justify-center my-3 overflow-hidden select-none">
-              <img src="${photos[curr]}" alt="${FH.esc(spotName)}" class="max-h-[75vh] max-w-full rounded-xl object-contain shadow-2xl transition duration-200">
+              <img src="${photos[curr]}" alt="${FH.esc(spotName)}" class="max-h-[75dvh] max-w-full rounded-xl object-contain shadow-2xl transition duration-200">
               
               ${photos.length > 1 ? `
                 <button id="lb-prev" type="button" class="absolute left-2 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg backdrop-blur-md transition">

@@ -60,7 +60,7 @@
         <!-- Thumbnail with photo count badge -->
         <div class="relative w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-[#07192f] border border-[#1b3d6a]">
           <img src="${thumb}" alt="${FH.esc(s.name)}" class="w-full h-full object-cover" onerror="this.src='${FH.gallery && FH.gallery.fallback}'">
-          <span class="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-[9px] px-1 rounded flex items-center gap-0.5 font-mono">
+          <span class="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-xs px-1 rounded flex items-center gap-0.5 font-mono">
             <i class="fa-solid fa-camera text-[8px] text-brand"></i> ${FH.num(photos.length || 1)}
           </span>
         </div>
@@ -70,26 +70,26 @@
           <div class="text-xs text-slate-400 truncate mt-0.5">${FH.esc(FH.t(s.type, s.type))}, ${s.food.map(f => FH.esc(FH.t(f, f))).join(', ')}, ${s.price}</div>
           <div class="flex flex-wrap items-center gap-1.5 mt-1">
             ${isVer
-              ? `<span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300 bg-emerald-950/70 border border-emerald-500/40 px-1.5 py-0.5 rounded-full" title="${FH.t('spot_confirmed')}"><i class="fa-solid fa-location-dot text-emerald-400"></i> ${FH.t('spot_confirmed', 'Spot Confirmed')} (${FH.num(confs)})</span>`
-              : `<span class="inline-flex items-center gap-1 text-[10px] font-medium text-amber-300 bg-amber-950/70 border border-amber-500/40 px-1.5 py-0.5 rounded-full" title="${FH.t('location_pending')}"><i class="fa-regular fa-clock text-amber-400"></i> ${FH.t('location_pending', 'Location Pending')} (${FH.num(confs)}/${FH.num(THRESHOLD)})</span>`
+              ? `<span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300 bg-emerald-950/70 border border-emerald-500/40 px-1.5 py-0.5 rounded-full" title="${FH.t('spot_confirmed')}"><i class="fa-solid fa-location-dot text-emerald-400"></i> ${FH.t('spot_confirmed', 'Spot Confirmed')} (${FH.num(confs)})</span>`
+              : `<span class="inline-flex items-center gap-1 text-xs font-medium text-amber-300 bg-amber-950/70 border border-amber-500/40 px-1.5 py-0.5 rounded-full" title="${FH.t('location_pending')}"><i class="fa-regular fa-clock text-amber-400"></i> ${FH.t('location_pending', 'Location Pending')} (${FH.num(confs)}/${FH.num(THRESHOLD)})</span>`
             }
             ${hasBooking
-              ? `<span class="inline-flex items-center gap-1 text-[10px] text-emerald-300 bg-emerald-950/60 border border-emerald-500/40 px-1.5 py-0.5 rounded" title="${FH.t('booking')}"><i class="fa-solid fa-calendar-check text-emerald-400"></i> ${FH.t('booking', 'Booking')}</span>`
-              : `<span class="inline-flex items-center gap-1 text-[10px] text-slate-400 bg-[#07192f] border border-[#1b3d6a] px-1.5 py-0.5 rounded" title="${FH.t('no_booking')}"><i class="fa-solid fa-calendar-xmark text-slate-500"></i> ${FH.t('no_booking', 'No Booking')}</span>`
+              ? `<span class="inline-flex items-center gap-1 text-xs text-emerald-300 bg-emerald-950/60 border border-emerald-500/40 px-1.5 py-0.5 rounded" title="${FH.t('booking')}"><i class="fa-solid fa-calendar-check text-emerald-400"></i> ${FH.t('booking', 'Booking')}</span>`
+              : `<span class="inline-flex items-center gap-1 text-xs text-slate-400 bg-[#07192f] border border-[#1b3d6a] px-1.5 py-0.5 rounded" title="${FH.t('no_booking')}"><i class="fa-solid fa-calendar-xmark text-slate-500"></i> ${FH.t('no_booking', 'No Booking')}</span>`
             }
             ${hasDelivery
-              ? `<span class="inline-flex items-center gap-1 text-[10px] text-sky-300 bg-sky-950/60 border border-sky-500/40 px-1.5 py-0.5 rounded" title="${FH.t('delivery')}"><i class="fa-solid fa-motorcycle text-sky-400"></i> ${FH.t('delivery', 'Delivery')}</span>`
-              : `<span class="inline-flex items-center gap-1 text-[10px] text-slate-400 bg-[#07192f] border border-[#1b3d6a] px-1.5 py-0.5 rounded" title="${FH.t('no_delivery')}"><i class="fa-solid fa-ban text-slate-500"></i> ${FH.t('no_delivery', 'No Delivery')}</span>`
+              ? `<span class="inline-flex items-center gap-1 text-xs text-sky-300 bg-sky-950/60 border border-sky-500/40 px-1.5 py-0.5 rounded" title="${FH.t('delivery')}"><i class="fa-solid fa-motorcycle text-sky-400"></i> ${FH.t('delivery', 'Delivery')}</span>`
+              : `<span class="inline-flex items-center gap-1 text-xs text-slate-400 bg-[#07192f] border border-[#1b3d6a] px-1.5 py-0.5 rounded" title="${FH.t('no_delivery')}"><i class="fa-solid fa-ban text-slate-500"></i> ${FH.t('no_delivery', 'No Delivery')}</span>`
             }
             ${dist != null
-              ? `<span class="inline-flex items-center gap-1 text-[10px] text-brand bg-brand/10 border border-brand/30 px-1.5 py-0.5 rounded font-semibold" title="Distance from you"><i class="fa-solid fa-location-arrow"></i> ${FH.geo.label(dist)}</span>`
+              ? `<span class="inline-flex items-center gap-1 text-xs text-brand bg-brand/10 border border-brand/30 px-1.5 py-0.5 rounded font-semibold" title="Distance from you"><i class="fa-solid fa-location-arrow"></i> ${FH.geo.label(dist)}</span>`
               : ''
             }
             ${s.hygiene
-              ? `<span class="inline-flex items-center gap-1 text-[10px] text-sky-300 bg-sky-950/50 border border-sky-500/30 px-1.5 py-0.5 rounded" title="Average hygiene rating"><i class="fa-solid fa-hands-bubbles"></i> ${Number(s.hygiene).toFixed(1)}</span>`
+              ? `<span class="inline-flex items-center gap-1 text-xs text-sky-300 bg-sky-950/50 border border-sky-500/30 px-1.5 py-0.5 rounded" title="Average hygiene rating"><i class="fa-solid fa-hands-bubbles"></i> ${Number(s.hygiene).toFixed(1)}</span>`
               : ''
             }
-            <span class="inline-flex items-center gap-1 text-[10px] ${isOpen ? 'text-emerald-300 bg-emerald-950/60 border-emerald-500/40' : 'text-rose-300 bg-rose-950/60 border-rose-500/40'} border px-1.5 py-0.5 rounded">
+            <span class="inline-flex items-center gap-1 text-xs ${isOpen ? 'text-emerald-300 bg-emerald-950/60 border-emerald-500/40' : 'text-rose-300 bg-rose-950/60 border-rose-500/40'} border px-1.5 py-0.5 rounded">
               <i class="fa-solid fa-circle text-[6px]"></i> ${FH.t(isOpen ? 'open_now' : 'closed_now', isOpen ? 'Open' : 'Closed')}
             </span>
           </div>
@@ -98,7 +98,7 @@
         <div class="shrink-0 flex flex-col items-end gap-1.5">
           ${FH.badge(s.rating)}
           <span data-dir-id="${s.id}" class="w-6 h-6 rounded-md bg-[#07192f] hover:bg-brand text-slate-400 hover:text-white border border-[#1b3d6a] flex items-center justify-center transition cursor-pointer" title="${FH.t('view_directions', 'গাড়ি ও হাঁটার দিকনির্দেশ')}">
-            <i class="fa-solid fa-diamond-turn-right text-[10px]"></i>
+            <i class="fa-solid fa-diamond-turn-right text-xs"></i>
           </span>
         </div>
       </button></li>`;
@@ -156,18 +156,18 @@
                    </span>`
               }
             </div>
-            <div class="text-[11px] font-bold text-slate-300 mt-1 flex items-center gap-1">
+            <div class="text-xs font-bold text-slate-300 mt-1 flex items-center gap-1">
               <span>${FH.t('ground_presence_title', 'ম্যাপে স্পট উপস্থিতি নিশ্চিতকরণ (Ground Presence)')}</span>
             </div>
           </div>
           <div class="text-right shrink-0">
             <div class="text-xs font-semibold text-slate-200 font-mono">
               ${isVerified
-                ? `<b class="text-emerald-400 text-sm">${FH.num(count)}</b> <span class="text-slate-400 text-[11px] font-sans font-normal">Confirms (&infin;)</span>`
+                ? `<b class="text-emerald-400 text-sm">${FH.num(count)}</b> <span class="text-slate-400 text-xs font-sans font-normal">Confirms (&infin;)</span>`
                 : `<b class="text-amber-400">${FH.num(count)}</b> / ${FH.num(THRESHOLD)} Confirms`
               }
             </div>
-            <div class="text-[9px] text-slate-400 uppercase font-semibold">Locals Confirmed</div>
+            <div class="text-xs text-slate-400 uppercase font-semibold">Locals Confirmed</div>
           </div>
         </div>
 
@@ -175,12 +175,12 @@
         <div class="bg-blue-950/40 border border-blue-500/30 rounded-xl p-3 text-xs text-blue-200/90 leading-snug space-y-2">
           <div class="font-bold flex items-center justify-between text-blue-300 text-xs">
             <span class="flex items-center gap-1.5"><i class="fa-solid fa-map-pin text-blue-400"></i> ${FH.t('ground_presence_title', 'Ground Presence Verification')}</span>
-            <span class="text-[10px] bg-blue-900/60 border border-blue-400/40 px-2 py-0.5 rounded font-mono">${FH.t('ground_presence_badge', 'Location Check')}</span>
+            <span class="text-xs bg-blue-900/60 border border-blue-400/40 px-2 py-0.5 rounded font-mono">${FH.t('ground_presence_badge', 'Location Check')}</span>
           </div>
           <div class="p-2.5 rounded-lg bg-[#07192f]/90 border border-blue-500/30 text-slate-200 text-xs italic font-medium leading-relaxed">
             ${FH.t('ground_presence_note')}
           </div>
-          <p class="text-[11px] text-slate-300 leading-relaxed">
+          <p class="text-xs text-slate-300 leading-relaxed">
             ${FH.t('ground_presence_desc')}
           </p>
         </div>
@@ -192,13 +192,13 @@
               <span class="text-xs font-bold text-white flex items-center gap-1.5">
                 <i class="fa-solid fa-award text-amber-400"></i> ${FH.t('ground_presence_rating', 'Ground Presence Rating')}
               </span>
-              <span class="text-[10px] text-slate-400 block mt-0.5">${FH.t('ground_rating_sub')}</span>
+              <span class="text-xs text-slate-400 block mt-0.5">${FH.t('ground_rating_sub')}</span>
             </div>
             <div class="text-right">
               <div class="text-base font-black ${isVerified ? 'text-emerald-400' : 'text-amber-400'} font-mono">
                 ${FH.num(groundScore.toFixed(1))} <span class="text-xs text-slate-400 font-medium font-sans">/ ${FH.num('10.0')}</span>
               </div>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded ${isVerified ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : 'bg-amber-950 text-amber-300 border border-amber-500/40'}">
+              <span class="text-xs font-mono px-2 py-0.5 rounded ${isVerified ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : 'bg-amber-950 text-amber-300 border border-amber-500/40'}">
                 ${FH.num(count)}/${FH.num(THRESHOLD)} Confirmed
               </span>
             </div>
@@ -208,7 +208,7 @@
             <div class="h-full ${isVerified ? 'bg-gradient-to-r from-emerald-500 to-teal-400' : 'bg-gradient-to-r from-amber-500 to-emerald-400'} rounded-full transition-all duration-300" style="width: ${progressPct}%"></div>
           </div>
 
-          <div class="flex justify-between text-[10px] text-slate-400 font-mono">
+          <div class="flex justify-between text-xs text-slate-400 font-mono">
             <span>0</span>
             <span>25 Min</span>
             <span>Unlimited &infin;</span>
@@ -236,7 +236,7 @@
 
         <!-- Direct trigger for Separate Food & Hygiene Reviews -->
         <div class="bg-[#07192f]/70 border border-[#14355f] rounded-xl p-2.5 flex items-center justify-between text-xs gap-2">
-          <div class="text-[11px] text-slate-300 flex items-center gap-1.5">
+          <div class="text-xs text-slate-300 flex items-center gap-1.5">
             <i class="fa-solid fa-utensils text-amber-400"></i>
             <span>${FH.t('separate_review_prompt', 'খাবারের স্বাদ ও পরিচ্ছন্নতার আলাদা রিভিউ:')}</span>
           </div>
@@ -251,16 +251,16 @@
           <details class="text-xs text-slate-400 pt-1 border-t border-[#1b3d6a]">
             <summary class="cursor-pointer hover:text-white font-medium select-none flex items-center justify-between py-1">
               <span><i class="fa-solid fa-users text-slate-500 mr-1"></i> Confirmed by ${count} foodie${count === 1 ? '' : 's'} (No limit)</span>
-              <span class="text-[10px] text-slate-500">View list &blacktriangledown;</span>
+              <span class="text-xs text-slate-500">View list &blacktriangledown;</span>
             </summary>
-            <div class="mt-2 max-h-32 overflow-y-auto space-y-1 bg-[#07192f] p-2.5 rounded-lg border border-[#1b3d6a] text-[11px]">
+            <div class="mt-2 max-h-32 overflow-y-auto space-y-1 bg-[#07192f] p-2.5 rounded-lg border border-[#1b3d6a] text-xs">
               ${confs.map(email => `
                 <div class="flex items-center justify-between py-0.5 text-slate-300">
                   <span class="flex items-center gap-1.5 truncate">
-                    <i class="fa-solid fa-circle-check text-emerald-400 text-[10px]"></i>
+                    <i class="fa-solid fa-circle-check text-emerald-400 text-xs"></i>
                     <span class="font-mono text-xs text-slate-200">${FH.esc(email)}</span>
                   </span>
-                  ${email === s.creator ? '<span class="text-[9px] bg-brand/20 text-brand border border-brand/30 px-1.5 py-0.5 rounded font-medium ml-2 shrink-0">Creator</span>' : ''}
+                  ${email === s.creator ? '<span class="text-xs bg-brand/20 text-brand border border-brand/30 px-1.5 py-0.5 rounded font-medium ml-2 shrink-0">Creator</span>' : ''}
                 </div>
               `).join('')}
             </div>
@@ -268,7 +268,7 @@
         ` : ''}
 
         ${s.creator && s.creator !== 'system' ? `
-          <div class="text-[11px] text-slate-400 flex items-center justify-between pt-1">
+          <div class="text-xs text-slate-400 flex items-center justify-between pt-1">
             <span>Added by: <b class="text-slate-200">${FH.esc(s.creator)}</b></span>
             ${isOwner ? `
               <button id="btn-edit-from-verif" type="button" class="text-brand hover:text-brand-hover hover:underline font-semibold flex items-center gap-1">
@@ -283,7 +283,7 @@
     const btnConfirm = el.querySelector('#btn-toggle-confirm');
     if (btnConfirm) {
       btnConfirm.onclick = () => {
-        const currentEmail = (FH.auth.getUser() && FH.auth.getUser().email) || (localStorage.getItem('foodhub_guest_email') || '').trim().toLowerCase();
+        const currentEmail = (FH.auth.getUser() && FH.auth.getUser().email) || '';
         const castVote = (voterEmail) => {
           const normEmail = voterEmail.trim().toLowerCase();
           if (FH.store.isConfirmedByUser(s.id, normEmail)) {
@@ -300,35 +300,13 @@
           }
         };
 
-        if (!currentEmail) {
+        // Votes are tied to a verified account (the server ignores client-supplied emails).
+        if (!FH.auth || !FH.auth.getToken() || !FH.auth.getUser()) {
           const isBn = FH.i18n && FH.i18n.get() === 'bn';
-          const m = $('#modal');
-          if (!m) return;
-          m.classList.remove('hidden');
-          m.classList.add('flex');
-          m.innerHTML = `
-            <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-md rounded-2xl p-6 space-y-4 shadow-2xl relative text-white">
-              <button id="guest-vote-close" type="button" class="absolute top-4 right-4 text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
-              <div class="text-center space-y-1">
-                <div class="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-location-dot"></i></div>
-                <h3 class="text-base font-bold text-white">${isBn ? 'ভোট / উপস্থিতি নিশ্চিত করুন' : 'Confirm Spot Presence'}</h3>
-                <p class="text-xs text-slate-400">${isBn ? 'ভোট দিতে কোনো অ্যাকাউন্ট খোলা লাগবে না — শুধু আপনার ইমেইল দিন:' : 'No account needed to vote — just enter your email:'}</p>
-              </div>
-              <form id="guest-vote-form" class="space-y-3">
-                <input id="guest-vote-email" type="email" required placeholder="your.name@example.com" class="w-full px-3 py-2 border border-[#1b3d6a] bg-[#0c233f] text-white rounded-xl text-sm focus:border-brand focus:outline-none">
-                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-sm transition">${isBn ? 'ইমেইল দিয়ে কনফার্ম করুন' : 'Confirm with Email'}</button>
-              </form>
-            </div>`;
-          $('#guest-vote-close').onclick = () => FH.closeModal();
-          m.onclick = ev => { if (ev.target === m) FH.closeModal(); };
-          $('#guest-vote-form').onsubmit = ev => {
-            ev.preventDefault();
-            const val = ($('#guest-vote-email').value || '').trim().toLowerCase();
-            if (!val) return;
-            localStorage.setItem('foodhub_guest_email', val);
-            FH.closeModal();
-            castVote(val);
-          };
+          FH.auth.openAuthModal(
+            u => castVote(u.email),
+            isBn ? 'স্পটের উপস্থিতি নিশ্চিত করতে সাইন ইন করুন।' : 'Sign in to confirm that this spot exists.'
+          );
           return;
         }
 
@@ -383,10 +361,10 @@
               <div class="text-white text-sm font-bold flex items-center gap-2">
                 <span>${FH.t('view_directions', 'গাড়ি ও হাঁটার দিকনির্দেশনা')}</span>
               </div>
-              <div class="text-[11px] font-medium text-slate-400 flex items-center gap-2 mt-0.5">
-                <span class="text-sky-400"><i class="fa-solid fa-car text-[10px] mr-1"></i>${FH.t('driving_mode', 'গাড়ি')}</span>
+              <div class="text-xs font-medium text-slate-400 flex items-center gap-2 mt-0.5">
+                <span class="text-sky-400"><i class="fa-solid fa-car text-xs mr-1"></i>${FH.t('driving_mode', 'গাড়ি')}</span>
                 <span class="text-slate-600">•</span>
-                <span class="text-emerald-400"><i class="fa-solid fa-person-walking text-[10px] mr-1"></i>${FH.t('walking_mode', 'হাঁটা')}</span>
+                <span class="text-emerald-400"><i class="fa-solid fa-person-walking text-xs mr-1"></i>${FH.t('walking_mode', 'হাঁটা')}</span>
               </div>
             </div>
           </div>

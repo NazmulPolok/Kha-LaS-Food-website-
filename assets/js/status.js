@@ -42,7 +42,7 @@
         <div class="rounded-xl border ${isOpen ? 'border-emerald-500/40' : 'border-rose-500/40'} bg-gradient-to-br from-[#0c233f] to-[#07192f] p-3.5 space-y-2.5" id="live-status-card">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <div class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.14em] flex items-center gap-1.5">
+              <div class="text-xs font-bold text-slate-400 uppercase tracking-[0.14em] flex items-center gap-1.5">
                 <i class="fa-solid fa-signal text-brand"></i> Live status
               </div>
               <div class="flex items-center gap-2 mt-1">
@@ -51,7 +51,7 @@
                   ${isOpen ? 'Open now' : 'Closed'}
                 </span>
               </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">
+              <p class="text-xs text-slate-400 mt-0.5">
                 ${updated ? `Updated ${updated}` : 'Freshly listed'}
                 ${spot.statusUpdatedBy ? ` · by ${escapeHtml(String(spot.statusUpdatedBy).split('@')[0])}` : ''}
               </p>
@@ -65,7 +65,7 @@
             </button>
           </div>
 
-          <div class="flex items-center gap-1.5 text-[11px] ${canManage ? 'text-slate-400' : 'text-amber-300'}">
+          <div class="flex items-center gap-1.5 text-xs ${canManage ? 'text-slate-400' : 'text-amber-300'}">
             <i class="fa-solid ${canManage ? 'fa-store' : 'fa-lock'}"></i>
             ${canManage
               ? '<span>Vendor control · updates live for everyone</span>'

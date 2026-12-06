@@ -61,7 +61,7 @@
               <i class="fa-solid fa-qrcode"></i>
             </div>
             <h2 class="text-base font-bold text-white">Vendor QR Code</h2>
-            <p class="text-[11px] text-slate-400">Scan to open <b class="text-slate-200">${escapeHtml(spot.name)}</b> — print it and stick it on the cart.</p>
+            <p class="text-xs text-slate-400">Scan to open <b class="text-slate-200">${escapeHtml(spot.name)}</b> — print it and stick it on the cart.</p>
           </div>
 
           <div class="qr-box mx-auto w-full max-w-[248px] rounded-2xl bg-white p-3 border border-[#1b3d6a] shadow-xl min-h-[248px] flex items-center justify-center">
@@ -73,8 +73,8 @@
           </div>
 
           <div class="rounded-lg border border-[#1b3d6a] bg-[#0c233f] p-2">
-            <div class="text-[9px] uppercase tracking-wider text-slate-500 font-bold mb-1">Profile link</div>
-            <div class="text-[10px] text-slate-300 break-all font-mono leading-relaxed">${escapeHtml(url)}</div>
+            <div class="text-xs uppercase tracking-wider text-slate-500 font-bold mb-1">Profile link</div>
+            <div class="text-xs text-slate-300 break-all font-mono leading-relaxed">${escapeHtml(url)}</div>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
@@ -86,7 +86,7 @@
             </button>
           </div>
 
-          <button id="qr-open" type="button" class="w-full text-[11px] text-slate-400 hover:text-brand transition">
+          <button id="qr-open" type="button" class="w-full text-xs text-slate-400 hover:text-brand transition">
             <i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> Preview cart profile
           </button>
         </div>`;

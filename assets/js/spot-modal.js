@@ -80,7 +80,7 @@
       }
 
       m.innerHTML = `
-        <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-xl rounded-2xl p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto relative text-white" role="dialog" aria-modal="true" aria-label="${isEdit ? (isBn ? 'স্পট এডিট করুন' : 'Edit Spot') : (isBn ? 'নতুন ফুড স্পট যুক্ত করুন' : 'Add New Spot')}">
+        <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-xl rounded-2xl p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto relative text-white" role="dialog" aria-modal="true" aria-label="${isEdit ? (isBn ? 'স্পট এডিট করুন' : 'Edit Spot') : (isBn ? 'নতুন ফুড স্পট যুক্ত করুন' : 'Add New Spot')}">
           <div class="flex items-start justify-between border-b border-[#1b3d6a] pb-3">
             <div>
               <h2 class="text-lg font-bold text-white flex items-center gap-2">
@@ -99,10 +99,10 @@
             <div>
               <label for="new-spot-email" class="block text-xs font-semibold text-slate-300 mb-1">
                 ${isBn ? 'আপনার ইমেইল' : 'Your Email'} <span class="text-brand">*</span>
-                <span class="text-[10px] text-emerald-400 font-normal ml-1">(${isBn ? 'কোনো অ্যাকাউন্ট খোলা লাগবে না' : 'No account needed'})</span>
+                <span class="text-xs text-emerald-400 font-normal ml-1">(${isBn ? 'কোনো অ্যাকাউন্ট খোলা লাগবে না' : 'No account needed'})</span>
               </label>
               <input id="new-spot-email" type="email" required value="${user ? FH.esc(user.email) : ''}" placeholder="${isBn ? 'আপনার ইমেইল দিন (যেমন: name@example.com)' : 'Enter your email (e.g. name@example.com)'}" class="w-full px-3 py-2 border border-[#1b3d6a] bg-[#0c233f] text-white rounded-xl text-sm focus:border-brand focus:outline-none">
-              <p class="text-[11px] text-emerald-400 mt-1 flex items-center gap-1">
+              <p class="text-xs text-emerald-400 mt-1 flex items-center gap-1">
                 <i class="fa-solid fa-circle-check text-xs"></i>
                 <span>${isBn ? 'স্পট যোগ করতে কোনো অ্যাকাউন্ট বা পাসওয়ার্ড লাগবে না, শুধু আপনার ইমেইল আইডি দিলেই হবে।' : 'No account or password needed to add a spot, just your email ID.'}</span>
               </p>
@@ -151,7 +151,7 @@
                   <span class="text-xs font-bold text-white flex items-center gap-1.5">
                     <i class="fa-solid fa-camera text-brand"></i> ${isBn ? 'স্পটের ছবি (৩ থেকে ৫ টি ছবি)' : 'Spot Photos (3 to 5 Pictures)'} <span class="text-red-500">*</span>
                   </span>
-                  <p class="text-[11px] text-slate-400">${isBn ? 'খাবার, মেনু ও পরিবেশের ছবি দিন যাতে সবাই নিশ্চিত হতে পারে।' : 'Provide photos of food, menu and dining area so users can verify how it looks.'}</p>
+                  <p class="text-xs text-slate-400">${isBn ? 'খাবার, মেনু ও পরিবেশের ছবি দিন যাতে সবাই নিশ্চিত হতে পারে।' : 'Provide photos of food, menu and dining area so users can verify how it looks.'}</p>
                 </div>
                 <span id="photo-count-badge" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-brand/20 text-brand border border-brand/40">
                   ${FH.num(spotPhotos.length)} / ${FH.num(5)} ${isBn ? 'ছবি' : 'Photos'}
@@ -161,7 +161,7 @@
               <!-- Upload / URL input -->
               <div class="space-y-2">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-300 mb-1">${isBn ? 'ডিভাইস থেকে আপলোড করুন (সর্বোচ্চ ৫টি ছবি):' : 'Upload from your Device (Select up to 5 images):'}</label>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">${isBn ? 'ডিভাইস থেকে আপলোড করুন (সর্বোচ্চ ৫টি ছবি):' : 'Upload from your Device (Select up to 5 images):'}</label>
                   <input id="new-spot-file-input" type="file" multiple accept="image/*" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand file:text-white hover:file:bg-brand-hover cursor-pointer">
                 </div>
 
@@ -173,12 +173,12 @@
 
               <!-- Quick Presets -->
               <div>
-                <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">${isBn ? 'অথবা ইনস্ট্যান্ট ছবি প্রিসেট বেছে নিন:' : 'Or Pick Instant Photo Presets:'}</div>
+                <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">${isBn ? 'অথবা ইনস্ট্যান্ট ছবি প্রিসেট বেছে নিন:' : 'Or Pick Instant Photo Presets:'}</div>
                 <div class="flex flex-wrap gap-1.5">
-                  <button type="button" class="preset-photo-btn text-[11px] bg-[#0c233f] hover:bg-[#102d50] hover:text-white text-slate-300 px-2.5 py-1 rounded-lg border border-[#1b3d6a] transition inline-flex items-center gap-1.5" data-set="Biryani"><i class="fa-solid fa-bowl-rice text-amber-400"></i> <span>${isBn ? 'কাচ্চি বিরিয়ানি (৪)' : 'Kacchi Biryani (4)'}</span></button>
-                  <button type="button" class="preset-photo-btn text-[11px] bg-[#0c233f] hover:bg-[#102d50] hover:text-white text-slate-300 px-2.5 py-1 rounded-lg border border-[#1b3d6a] transition inline-flex items-center gap-1.5" data-set="Burger"><i class="fa-solid fa-burger text-amber-400"></i> <span>${isBn ? 'বার্গার ও ফ্রাইস (৪)' : 'Burgers & Fries (4)'}</span></button>
-                  <button type="button" class="preset-photo-btn text-[11px] bg-[#0c233f] hover:bg-[#102d50] hover:text-white text-slate-300 px-2.5 py-1 rounded-lg border border-[#1b3d6a] transition inline-flex items-center gap-1.5" data-set="Kabab"><i class="fa-solid fa-fire text-orange-400"></i> <span>${isBn ? 'শিক কাবাব (৪)' : 'Charcoal Kababs (4)'}</span></button>
-                  <button type="button" class="preset-photo-btn text-[11px] bg-[#0c233f] hover:bg-[#102d50] hover:text-white text-slate-300 px-2.5 py-1 rounded-lg border border-[#1b3d6a] transition inline-flex items-center gap-1.5" data-set="Cafe"><i class="fa-solid fa-mug-hot text-amber-400"></i> <span>${isBn ? 'ক্যাফে ও কফি (৪)' : 'Cafe & Tea (4)'}</span></button>
+                  <button type="button" class="preset-photo-btn text-xs bg-[#0c233f] hover:bg-[#102d50] hover:text-white text-slate-300 px-2.5 py-1 rounded-lg border border-[#1b3d6a] transition inline-flex items-center gap-1.5" data-set="Biryani"><i class="fa-solid fa-bowl-rice text-amber-400"></i> <span>${isBn ? 'কাচ্চি বিরিয়ানি (৪)' : 'Kacchi Biryani (4)'}</span></button>
+                  <button type="button" class="preset-photo-btn text-xs bg-[#0c233f] hover:bg-[#102d50] hover:text-white text-slate-300 px-2.5 py-1 rounded-lg border border-[#1b3d6a] transition inline-flex items-center gap-1.5" data-set="Burger"><i class="fa-solid fa-burger text-amber-400"></i> <span>${isBn ? 'বার্গার ও ফ্রাইস (৪)' : 'Burgers & Fries (4)'}</span></button>
+                  <button type="button" class="preset-photo-btn text-xs bg-[#0c233f] hover:bg-[#102d50] hover:text-white text-slate-300 px-2.5 py-1 rounded-lg border border-[#1b3d6a] transition inline-flex items-center gap-1.5" data-set="Kabab"><i class="fa-solid fa-fire text-orange-400"></i> <span>${isBn ? 'শিক কাবাব (৪)' : 'Charcoal Kababs (4)'}</span></button>
+                  <button type="button" class="preset-photo-btn text-xs bg-[#0c233f] hover:bg-[#102d50] hover:text-white text-slate-300 px-2.5 py-1 rounded-lg border border-[#1b3d6a] transition inline-flex items-center gap-1.5" data-set="Cafe"><i class="fa-solid fa-mug-hot text-amber-400"></i> <span>${isBn ? 'ক্যাফে ও কফি (৪)' : 'Cafe & Tea (4)'}</span></button>
                 </div>
               </div>
 
@@ -193,11 +193,11 @@
                   <span class="text-xs font-bold text-white flex items-center gap-1.5">
                     <i class="fa-solid fa-location-dot text-brand"></i> ${isBn ? 'ম্যাপে সঠিক স্থানে পিন করুন' : 'Pin Exact Location on Map'} <span class="text-red-500">*</span>
                   </span>
-                  <p class="text-[11px] text-slate-400">${isBn ? 'কমলা রঙের পিনটি টেনে নিয়ে সঠিক রেস্টুরেন্টের উপর বসান।' : 'Drag the orange pin or click on the map to set the exact restaurant spot.'}</p>
+                  <p class="text-xs text-slate-400">${isBn ? 'কমলা রঙের পিনটি টেনে নিয়ে সঠিক রেস্টুরেন্টের উপর বসান।' : 'Drag the orange pin or click on the map to set the exact restaurant spot.'}</p>
                 </div>
                 <div class="flex items-center gap-2">
                   <span id="picker-coords-badge" class="font-mono text-xs bg-[#07192f] text-white px-2.5 py-1 rounded-lg border border-[#1b3d6a] font-bold shadow-sm inline-flex items-center gap-1">
-                    <i class="fa-solid fa-location-dot text-brand text-[10px]"></i> ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}
+                    <i class="fa-solid fa-location-dot text-brand text-xs"></i> ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}
                   </span>
                 </div>
               </div>
@@ -219,7 +219,7 @@
               <!-- Live Interactive Map Container -->
               <div class="relative w-full h-64 rounded-xl border border-[#1b3d6a] overflow-hidden shadow-inner bg-[#07192f]">
                 <div id="spot-picker-map" class="w-full h-full z-0"></div>
-                <div class="absolute bottom-2 left-2 bg-black/70 backdrop-blur-sm text-white text-[10px] px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none z-10">
+                <div class="absolute bottom-2 left-2 bg-black/70 backdrop-blur-sm text-white text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none z-10">
                   <i class="fa-solid fa-hand-pointer text-orange-400"></i>
                   <span>${isBn ? 'ম্যাপে ক্লিক করে বা পিন টেনে অবস্থান ঠিক করুন' : 'Click anywhere or drag pin to position'}</span>
                 </div>
@@ -228,17 +228,17 @@
               <!-- Lat / Lng auto-filled fields -->
               <div class="grid grid-cols-2 gap-2.5 pt-1">
                 <div>
-                  <label for="new-spot-lat" class="block text-[11px] font-semibold text-slate-300 mb-0.5">${isBn ? 'অক্ষাংশ (Latitude)' : 'Latitude (Auto-calculated)'}</label>
+                  <label for="new-spot-lat" class="block text-xs font-semibold text-slate-300 mb-0.5">${isBn ? 'অক্ষাংশ (Latitude)' : 'Latitude (Auto-calculated)'}</label>
                   <div class="relative">
                     <input id="new-spot-lat" type="number" step="any" required value="${currentLat.toFixed(5)}" class="w-full px-2.5 py-1.5 border border-[#1b3d6a] rounded-lg text-xs font-mono bg-[#07192f] font-bold text-white focus:border-brand focus:outline-none">
-                    <span class="absolute right-2 top-1.5 text-[10px] text-gray-400 font-sans">N</span>
+                    <span class="absolute right-2 top-1.5 text-xs text-gray-400 font-sans">N</span>
                   </div>
                 </div>
                 <div>
-                  <label for="new-spot-lng" class="block text-[11px] font-semibold text-slate-300 mb-0.5">${isBn ? 'দ্রাঘিমাংশ (Longitude)' : 'Longitude (Auto-calculated)'}</label>
+                  <label for="new-spot-lng" class="block text-xs font-semibold text-slate-300 mb-0.5">${isBn ? 'দ্রাঘিমাংশ (Longitude)' : 'Longitude (Auto-calculated)'}</label>
                   <div class="relative">
                     <input id="new-spot-lng" type="number" step="any" required value="${currentLng.toFixed(5)}" class="w-full px-2.5 py-1.5 border border-[#1b3d6a] rounded-lg text-xs font-mono bg-[#07192f] font-bold text-white focus:border-brand focus:outline-none">
-                    <span class="absolute right-2 top-1.5 text-[10px] text-gray-400 font-sans">E</span>
+                    <span class="absolute right-2 top-1.5 text-xs text-gray-400 font-sans">E</span>
                   </div>
                 </div>
               </div>
@@ -250,7 +250,7 @@
                 <span class="text-xs font-bold text-white flex items-center gap-1.5">
                   <i class="fa-solid fa-bell-concierge text-brand"></i> ${isBn ? 'সুযোগ-সুবিধাসমূহ' : 'Facilities & Services'}
                 </span>
-                <p class="text-[11px] text-slate-400">${isBn ? 'ডিফল্টভাবে "No Booking" এবং "No Delivery" থাকবে। সুবিধা থাকলে তা অন করুন।' : 'Default is "No Booking" and "No Delivery". Enable if available.'}</p>
+                <p class="text-xs text-slate-400">${isBn ? 'ডিফল্টভাবে "No Booking" এবং "No Delivery" থাকবে। সুবিধা থাকলে তা অন করুন।' : 'Default is "No Booking" and "No Delivery". Enable if available.'}</p>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -262,7 +262,7 @@
                       <span class="text-xs font-bold text-white flex items-center gap-1">
                         <i class="fa-solid fa-calendar-check text-emerald-600"></i> ${isBn ? 'টেবিল বুকিং সুবিধা' : 'Table Booking Facility'}
                       </span>
-                      <p class="text-[10px] text-slate-400 mt-0.5">${isBn ? 'টেবিল বুকিং ব্যবস্থা থাকলে টিক দিন। (ডিফল্ট: বুকিং নেই)' : 'Enable if this spot allows table reservations. (Default: No Booking)'}</p>
+                      <p class="text-xs text-slate-400 mt-0.5">${isBn ? 'টেবিল বুকিং ব্যবস্থা থাকলে টিক দিন। (ডিফল্ট: বুকিং নেই)' : 'Enable if this spot allows table reservations. (Default: No Booking)'}</p>
                     </div>
                   </label>
                 </div>
@@ -298,7 +298,7 @@
                 <span class="text-xs font-bold text-white flex items-center gap-1.5">
                   <i class="fa-solid fa-map-location-dot text-emerald-400"></i> ${FH.t('ground_presence_title')}
                 </span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">
+                <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">
                   ${FH.t('ground_presence_badge')}
                 </span>
               </div>
@@ -320,14 +320,14 @@
                       <i class="fa-solid fa-award text-amber-400"></i>
                       <span>${FH.t('ground_presence_rating')}</span>
                     </span>
-                    <span class="text-[10px] text-slate-400 block mt-0.5">${FH.t('ground_rating_sub')}</span>
+                    <span class="text-xs text-slate-400 block mt-0.5">${FH.t('ground_rating_sub')}</span>
                   </div>
                   <div class="text-right">
                     <div class="text-base font-black text-amber-400 font-mono">
                       ${isEdit ? FH.num(Math.min(10, Math.round(((editSpot.confirmations || []).length / 25) * 10 * 10) / 10).toFixed(1)) : FH.num('0.4')}
                       <span class="text-xs text-slate-400 font-medium font-sans">/ ${FH.num('10.0')}</span>
                     </div>
-                    <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/40">
+                    <span class="text-xs font-mono px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/40">
                       ${isEdit ? FH.num((editSpot.confirmations || []).length) : FH.num(1)}/${FH.num(25)} ${isBn ? 'নিশ্চিতকৃত' : 'Confirmed'}
                     </span>
                   </div>
@@ -337,7 +337,7 @@
                   <div class="bg-gradient-to-r from-amber-500 to-emerald-400 h-full rounded-full transition-all duration-300" style="width: ${isEdit ? Math.min(100, Math.round(((editSpot.confirmations || []).length / 25) * 100)) : 4}%"></div>
                 </div>
 
-                <p class="text-[11px] text-slate-300 leading-relaxed">
+                <p class="text-xs text-slate-300 leading-relaxed">
                   <i class="fa-solid fa-circle-info text-emerald-400 mr-1"></i>
                   ${isBn ? '<b>সর্বনিম্ন ২৫ জনের কনফার্মেশন কোটা:</b> স্পট তৈরি করলে আপনার ১ম কনফার্মেশন দিয়ে রেটিং <b>০.৪/১০.০</b> দিয়ে শুরু হবে। অন্যান্য স্থানীয় ভোজনরসিকরা বাস্তবে দোকানটি দেখে কনফার্ম করলে রেটিং বেড়ে সর্বোচ্চ <b>১০.০/১০.০ ফুল ভেরিফাইড</b> রেটিং পাবে।' : '<b>Minimum 25 confirmations quota:</b> Creating a spot starts at <b>0.4/10.0</b> rating with your 1st confirmation. Other local foodies confirming its ground presence raises it to <b>10.0/10.0 Fully Verified</b>.'}
                 </p>
@@ -352,10 +352,10 @@
                 </div>
                 <div>
                   <span class="font-bold text-white block">${FH.t('food_and_hygiene_reviews')}</span>
-                  <p class="text-[11px] text-slate-300 mt-0.5">${isBn ? 'খাবারের রিভিউ ও রেটিং লোকেশন চেকের অন্তর্ভুক্ত নয়। স্পট পাবলিশ হওয়ার পর স্পট ড্রয়ারের <b>"খাবার রিভিউ দিন"</b> বাটন থেকে স্টার রেটিং ও রিভিউ দেওয়া যাবে।' : 'Food reviews & ratings are separate from location checks. After publishing, use <b>"Review Food"</b> in spot details to rate taste & hygiene.'}</p>
+                  <p class="text-xs text-slate-300 mt-0.5">${isBn ? 'খাবারের রিভিউ ও রেটিং লোকেশন চেকের অন্তর্ভুক্ত নয়। স্পট পাবলিশ হওয়ার পর স্পট ড্রয়ারের <b>"খাবার রিভিউ দিন"</b> বাটন থেকে স্টার রেটিং ও রিভিউ দেওয়া যাবে।' : 'Food reviews & ratings are separate from location checks. After publishing, use <b>"Review Food"</b> in spot details to rate taste & hygiene.'}</p>
                 </div>
               </div>
-              <span class="text-[10px] font-bold text-amber-300 bg-amber-950/60 border border-amber-500/40 px-2 py-1 rounded-md shrink-0">
+              <span class="text-xs font-bold text-amber-300 bg-amber-950/60 border border-amber-500/40 px-2 py-1 rounded-md shrink-0">
                 ${isBn ? 'আলাদা রিভিউ' : 'Separate Review'}
               </span>
             </div>
@@ -433,7 +433,7 @@
             $('#new-spot-lat').value = lat.toFixed(5);
             $('#new-spot-lng').value = lng.toFixed(5);
             const badge = $('#picker-coords-badge');
-            if (badge) badge.innerHTML = `<i class="fa-solid fa-location-dot text-brand text-[10px]"></i> ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            if (badge) badge.innerHTML = `<i class="fa-solid fa-location-dot text-brand text-xs"></i> ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
           };
 
           // Clicking on map moves the pin immediately
@@ -461,7 +461,7 @@
               marker.setLatLng(latVal, lngVal);
               api.panTo(latVal, lngVal);
               const badge = $('#picker-coords-badge');
-              if (badge) badge.innerHTML = `<i class="fa-solid fa-location-dot text-brand text-[10px]"></i> ${latVal.toFixed(5)}, ${lngVal.toFixed(5)}`;
+              if (badge) badge.innerHTML = `<i class="fa-solid fa-location-dot text-brand text-xs"></i> ${latVal.toFixed(5)}, ${lngVal.toFixed(5)}`;
             }
           };
 
@@ -515,7 +515,7 @@
           <div class="relative w-full h-16 rounded-lg overflow-hidden border border-gray-300 group shadow-sm bg-gray-100">
             <img src="${url}" class="w-full h-full object-cover">
             <button type="button" data-del-photo="${i}" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-red-600 text-white text-xs flex items-center justify-center opacity-80 hover:opacity-100 transition shadow" title="Remove photo">&times;</button>
-            <span class="absolute bottom-0.5 left-0.5 bg-black/60 text-white text-[9px] px-1 rounded font-mono">#${i + 1}</span>
+            <span class="absolute bottom-0.5 left-0.5 bg-black/60 text-white text-xs px-1 rounded font-mono">#${i + 1}</span>
           </div>
         `).join('');
 
@@ -714,7 +714,7 @@
       const threshold = FH.VERIFIED_THRESHOLD || 25;
 
       m.innerHTML = `
-        <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-xl rounded-2xl p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto relative text-white" role="dialog" aria-modal="true" aria-label="My Added Spots">
+        <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-xl rounded-2xl p-6 space-y-4 shadow-2xl max-h-[90dvh] overflow-y-auto relative text-white" role="dialog" aria-modal="true" aria-label="My Added Spots">
           <div class="flex items-start justify-between border-b border-[#1b3d6a] pb-3">
             <div>
               <h2 class="text-lg font-bold text-white flex items-center gap-2">
@@ -761,16 +761,16 @@
                         
                         <div class="flex flex-wrap items-center gap-1.5 mt-1">
                           ${isVer
-                            ? `<span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full"><i class="fa-solid fa-certificate text-emerald-600"></i> Verified (${confs})</span>`
-                            : `<span class="inline-flex items-center gap-1 text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full"><i class="fa-regular fa-clock text-amber-600"></i> Pending (${confs}/${threshold})</span>`
+                            ? `<span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full"><i class="fa-solid fa-certificate text-emerald-600"></i> Verified (${confs})</span>`
+                            : `<span class="inline-flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full"><i class="fa-regular fa-clock text-amber-600"></i> Pending (${confs}/${threshold})</span>`
                           }
                           ${hasBooking
-                            ? `<span class="inline-flex items-center gap-0.5 text-[9px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded"><i class="fa-solid fa-calendar-check"></i> Booking</span>`
-                            : `<span class="inline-flex items-center gap-0.5 text-[9px] text-slate-400 bg-[#07192f] border border-[#1b3d6a] px-1.5 py-0.5 rounded">No Booking</span>`
+                            ? `<span class="inline-flex items-center gap-0.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded"><i class="fa-solid fa-calendar-check"></i> Booking</span>`
+                            : `<span class="inline-flex items-center gap-0.5 text-xs text-slate-400 bg-[#07192f] border border-[#1b3d6a] px-1.5 py-0.5 rounded">No Booking</span>`
                           }
                           ${hasDelivery
-                            ? `<span class="inline-flex items-center gap-0.5 text-[9px] text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded"><i class="fa-solid fa-motorcycle"></i> Delivery</span>`
-                            : `<span class="inline-flex items-center gap-0.5 text-[9px] text-slate-400 bg-[#07192f] border border-[#1b3d6a] px-1.5 py-0.5 rounded">No Delivery</span>`
+                            ? `<span class="inline-flex items-center gap-0.5 text-xs text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded"><i class="fa-solid fa-motorcycle"></i> Delivery</span>`
+                            : `<span class="inline-flex items-center gap-0.5 text-xs text-slate-400 bg-[#07192f] border border-[#1b3d6a] px-1.5 py-0.5 rounded">No Delivery</span>`
                           }
                         </div>
                       </div>

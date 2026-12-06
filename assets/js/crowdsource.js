@@ -44,7 +44,7 @@
       if (!modal) return;
 
       modal.innerHTML = `
-        <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-lg rounded-2xl p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto relative text-white" role="dialog" aria-modal="true" aria-label="Add a food cart">
+        <div class="bg-[#07192f] border border-[#1b3d6a] w-full max-w-lg rounded-2xl p-5 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto relative text-white" role="dialog" aria-modal="true" aria-label="Add a food cart">
           <div class="flex items-start justify-between border-b border-[#1b3d6a] pb-3 gap-3">
             <div>
               <h2 class="text-lg font-bold text-white flex items-center gap-2">
@@ -59,11 +59,11 @@
             <div>
               <label for="crowd-email" class="block text-xs font-semibold text-slate-300 mb-1">
                 Your Email <span class="text-brand">*</span>
-                <span class="text-[10px] text-emerald-400 font-normal ml-1">(No account needed)</span>
+                <span class="text-xs text-emerald-400 font-normal ml-1">(No account needed)</span>
               </label>
               <input id="crowd-email" type="email" required placeholder="your.name@example.com" value="${user ? escapeHtml(user.email) : ''}"
                 class="w-full px-3 py-2 border border-[#1b3d6a] bg-[#0c233f] text-white rounded-xl text-sm focus:border-brand focus:outline-none">
-              <p class="text-[11px] text-emerald-400 mt-1 flex items-center gap-1">
+              <p class="text-xs text-emerald-400 mt-1 flex items-center gap-1">
                 <i class="fa-solid fa-circle-check text-xs"></i>
                 <span>No account or password needed — just provide your email ID to add this cart.</span>
               </p>
@@ -95,7 +95,7 @@
                   <span class="text-xs font-bold text-white flex items-center gap-1.5">
                     <i class="fa-solid fa-map-pin text-brand"></i> Location on map <span class="text-red-500">*</span>
                   </span>
-                  <p class="text-[11px] text-slate-400">Tap the map to move the pin, or drag the pin itself.</p>
+                  <p class="text-xs text-slate-400">Tap the map to move the pin, or drag the pin itself.</p>
                 </div>
                 <button id="crowd-gps" type="button" class="shrink-0 bg-[#07192f] hover:bg-brand hover:text-white text-brand border border-[#1b3d6a] px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
                   <i class="fa-solid fa-crosshairs"></i> Use GPS
@@ -104,14 +104,14 @@
 
               <div class="relative w-full h-56 rounded-xl border border-[#1b3d6a] overflow-hidden bg-[#07192f]">
                 <div id="crowd-map" class="w-full h-full"></div>
-                <div class="absolute bottom-2 left-2 bg-black/70 backdrop-blur-sm text-white text-[10px] px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none">
+                <div class="absolute bottom-2 left-2 bg-black/70 backdrop-blur-sm text-white text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 pointer-events-none">
                   <i class="fa-solid fa-hand-pointer text-orange-400"></i> Tap / drag to set the exact cart spot
                 </div>
               </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span class="font-mono bg-[#07192f] text-slate-200 px-2.5 py-1 rounded-lg border border-[#1b3d6a] inline-flex items-center gap-1" id="crowd-coords">
-                  <i class="fa-solid fa-location-dot text-brand text-[10px]"></i> ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}
+                  <i class="fa-solid fa-location-dot text-brand text-xs"></i> ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}
                 </span>
                 <span class="text-slate-500">Tap “Use GPS” if you are standing at the cart.</span>
               </div>
@@ -138,7 +138,7 @@
                 <span class="text-xs font-bold text-white flex items-center gap-1.5">
                   <i class="fa-solid fa-map-location-dot text-emerald-400"></i> Ground Presence Confirmation
                 </span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40">Location Only</span>
+                <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40">Location Only</span>
               </div>
               <p class="text-xs text-slate-200 leading-relaxed italic bg-[#07192f] p-2.5 rounded-lg border border-[#1b3d6a]">
                 "Note: This ground confirmation is strictly to verify that the spot is in the 100% correct physical location on the map so users can find it in person."
@@ -151,19 +151,19 @@
               <!-- Live Ground Presence Rating -->
               <div class="p-2.5 rounded-lg bg-[#07192f] border border-[#1b3d6a] space-y-1.5">
                 <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-bold text-white flex items-center gap-1">
+                  <span class="text-xs font-bold text-white flex items-center gap-1">
                     <i class="fa-solid fa-award text-amber-400"></i> Ground Presence Rating
                   </span>
                   <div class="flex items-center gap-1">
                     <span class="text-xs font-black text-amber-400 font-mono">0.4</span>
-                    <span class="text-[10px] text-slate-400">/ 10.0</span>
-                    <span class="text-[9px] font-mono px-1 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-500/30 ml-1">1/25 Confirmed</span>
+                    <span class="text-xs text-slate-400">/ 10.0</span>
+                    <span class="text-xs font-mono px-1 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/30 ml-1">1/25 Confirmed</span>
                   </div>
                 </div>
                 <div class="w-full bg-[#143054] h-1.5 rounded-full overflow-hidden">
                   <div class="bg-gradient-to-r from-amber-500 to-emerald-400 h-full rounded-full" style="width: 4%"></div>
                 </div>
-                <p class="text-[10px] text-slate-300 leading-snug">
+                <p class="text-xs text-slate-300 leading-snug">
                   <b>২৫ জনের কনফার্মেশন কোটা:</b> আপনার ১ম কনফার্মেশনে রেটিং ০.৪/১০.০। লোকাল ভোজনরসিকদের ২৫টি কনফার্মেশন পূর্ণ হলে এটি ১০.০/১০.০ ফুল ভেরিফাইড রেটিং অর্জন করবে।
                 </p>
               </div>
@@ -173,14 +173,14 @@
             <div class="p-2.5 bg-[#07192f] rounded-xl border border-[#1b3d6a] flex items-center justify-between gap-2.5 text-xs">
               <div class="flex items-start gap-2">
                 <i class="fa-solid fa-utensils text-amber-400 text-xs mt-0.5 shrink-0"></i>
-                <div class="text-[11px] text-slate-300">
+                <div class="text-xs text-slate-300">
                   <b class="text-white">খাবারের রিভিউ ও রেটিং:</b> পাবলিশ হওয়ার পর স্পটের ড্রয়ার থেকে স্টার রেটিং ও বিস্তারিত রিভিউ দেওয়া যাবে।
                 </div>
               </div>
-              <span class="text-[9px] font-semibold text-slate-400 border border-[#1b3d6a] px-1.5 py-0.5 rounded shrink-0">Post-Publish</span>
+              <span class="text-xs font-semibold text-slate-400 border border-[#1b3d6a] px-1.5 py-0.5 rounded shrink-0">Post-Publish</span>
             </div>
 
-            <div class="bg-sky-950/40 border border-sky-500/30 rounded-xl p-3 text-[11px] text-sky-200 flex items-start gap-2">
+            <div class="bg-sky-950/40 border border-sky-500/30 rounded-xl p-3 text-xs text-sky-200 flex items-start gap-2">
               <i class="fa-solid fa-circle-info text-sky-400 mt-0.5"></i>
               <div>${user ? `Publishing as <b>${escapeHtml(user.email)}</b>.` : 'No account or registration needed! Just your email to publish the cart.'} The creator can later toggle live Open/Closed status.</div>
             </div>
@@ -214,7 +214,7 @@
         const badge = document.getElementById('crowd-coords');
         if (latField) latField.value = lat.toFixed(6);
         if (lngField) lngField.value = lng.toFixed(6);
-        if (badge) badge.innerHTML = `<i class="fa-solid fa-location-dot text-brand text-[10px]"></i> ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        if (badge) badge.innerHTML = `<i class="fa-solid fa-location-dot text-brand text-xs"></i> ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
       };
 
       // Initialise a small draggable-pin map (Mapbox when configured, Leaflet otherwise).

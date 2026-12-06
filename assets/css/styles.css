@@ -907,3 +907,13 @@ body[data-theme="light"],
 [data-theme="light"] #dl .text-sky-400 {
   color: #0369a1;
 }
+
+/* ---- Header: keep the signed-in cluster compact on phones (My Spots stays reachable from the profile modal) ---- */
+@media (max-width: 767px) {
+  #auth-header .btn-my-spots-trigger { display: none; }
+  #auth-header button { min-height: 44px; min-width: 44px; justify-content: center; }
+}
+
+/* Fallback for browsers without dynamic viewport units */
+body.h-dvh { height: 100vh; }
+@supports (height: 100dvh) { body.h-dvh { height: 100dvh; } }

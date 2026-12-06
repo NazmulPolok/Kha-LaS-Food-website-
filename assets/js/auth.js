@@ -79,7 +79,7 @@
             <button id="btn-profile-my-spots" type="button" class="bg-[#0c233f] hover:bg-[#102d50] border border-[#1b3d6a] p-3 rounded-xl text-left transition flex flex-col justify-between group shadow-sm">
               <div class="flex items-center justify-between">
                 <i class="fa-solid fa-list-check text-brand text-lg"></i>
-                <span class="bg-brand text-white text-[11px] font-bold px-2 py-0.5 rounded-full">${myCount}</span>
+                <span class="bg-brand text-white text-xs font-bold px-2 py-0.5 rounded-full">${myCount}</span>
               </div>
               <span class="text-xs font-bold text-white mt-2 group-hover:text-brand transition">${isBn ? 'আমার স্পটসমূহ' : 'My Food Spots'}</span>
             </button>
@@ -87,7 +87,7 @@
             <button id="btn-profile-post-ad" type="button" class="bg-[#0c233f] hover:bg-[#102d50] border border-[#1b3d6a] p-3 rounded-xl text-left transition flex flex-col justify-between group shadow-sm">
               <div class="flex items-center justify-between">
                 <i class="fa-solid fa-bullhorn text-amber-400 text-lg"></i>
-                <span class="text-[10px] text-amber-400 font-bold uppercase">24h Free</span>
+                <span class="text-xs text-amber-400 font-bold uppercase">24h Free</span>
               </div>
               <span class="text-xs font-bold text-white mt-2 group-hover:text-amber-400 transition">${isBn ? 'বিজ্ঞাপন দিন' : 'Post Free Ad'}</span>
             </button>
@@ -100,7 +100,7 @@
               <span>${isBn ? 'লগআউট করুন' : 'Log Out'}</span>
             </button>
             <button id="btn-modal-switch-account" type="button" class="w-full text-center text-xs text-slate-400 hover:text-white py-1 transition flex items-center justify-center gap-1.5">
-              <i class="fa-solid fa-user-plus text-[11px]"></i>
+              <i class="fa-solid fa-user-plus text-xs"></i>
               <span>${isBn ? 'অন্য অ্যাকাউন্টে সাইন ইন করুন' : 'Sign in with a different account'}</span>
             </button>
           </div>
@@ -193,7 +193,7 @@
             ${devOtp ? `
               <div class="bg-sky-950/60 border border-sky-500/40 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs text-sky-200">
                 <span class="flex items-center gap-1.5"><i class="fa-solid fa-key text-sky-400"></i> <span>OTP Code: <b class="font-mono text-sm tracking-wider text-white">${devOtp}</b></span></span>
-                <button type="button" id="btn-autofill-otp" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold text-[11px] px-2.5 py-1 rounded-lg transition shadow-sm">${FH.t('otp_dev_hint', 'Auto-fill')}</button>
+                <button type="button" id="btn-autofill-otp" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs px-2.5 py-1 rounded-lg transition shadow-sm">${FH.t('otp_dev_hint', 'Auto-fill')}</button>
               </div>
             ` : ''}
 
@@ -215,10 +215,10 @@
 
             <div class="flex items-center justify-between text-xs pt-2 border-t border-[#14355f] text-slate-400">
               <button type="button" id="otp-back-btn" class="hover:text-white transition flex items-center gap-1">
-                <i class="fa-solid fa-arrow-left text-[10px]"></i> <span>${FH.t('otp_back_to_signup', 'Back')}</span>
+                <i class="fa-solid fa-arrow-left text-xs"></i> <span>${FH.t('otp_back_to_signup', 'Back')}</span>
               </button>
               <button type="button" id="otp-resend-btn" class="hover:text-brand font-semibold transition text-slate-300">
-                <i class="fa-solid fa-rotate-right text-[10px] mr-1"></i> <span id="otp-resend-text">${FH.t('otp_resend_action', 'Resend Code')}</span>
+                <i class="fa-solid fa-rotate-right text-xs mr-1"></i> <span id="otp-resend-text">${FH.t('otp_resend_action', 'Resend Code')}</span>
               </button>
             </div>
           </div>
@@ -445,9 +445,9 @@
 
       if (!user || !this.getToken()) {
         container.innerHTML = `
-          <button type="button" class="btn-login-trigger flex items-center gap-1.5 border border-[#1b3d6a] hover:border-brand hover:text-brand bg-[#0c233f] text-white text-xs md:text-sm font-semibold px-3 py-1.5 rounded-xl transition shadow-sm active:scale-95" title="${isBn ? 'লগইন বা অ্যাকাউন্ট খুলুন' : 'Sign in or create account'}">
+          <button type="button" class="btn-login-trigger flex items-center gap-1.5 border border-[#1b3d6a] hover:border-brand hover:text-brand bg-[#0c233f] text-white text-xs md:text-sm font-semibold px-3 h-11 md:h-auto md:py-1.5 rounded-xl transition shadow-sm active:scale-95" title="${isBn ? 'লগইন বা অ্যাকাউন্ট খুলুন' : 'Sign in or create account'}" aria-label="${isBn ? 'লগইন' : 'Sign in'}">
             <i class="fa-solid fa-arrow-right-to-bracket text-brand"></i>
-            <span>${isBn ? 'লগইন / সাইন আপ' : 'Sign In'}</span>
+            <span class="hidden sm:inline">${isBn ? 'লগইন / সাইন আপ' : 'Sign In'}</span>
           </button>`;
         const btnLogin = container.querySelector('.btn-login-trigger');
         if (btnLogin) btnLogin.onclick = () => this.openAuthModal();
@@ -462,7 +462,7 @@
           <button type="button" class="btn-my-spots-trigger flex items-center gap-1.5 bg-[#0c233f] hover:bg-[#102d50] border border-[#1b3d6a] hover:border-brand text-white text-xs font-semibold px-2.5 py-1.5 rounded-xl transition shadow-sm" title="View your ${myCount} spot(s)">
             <i class="fa-solid fa-list-check text-brand"></i>
             <span class="hidden md:inline">${isBn ? 'আমার স্পট' : 'My Spots'}</span>
-            <b class="bg-brand text-white px-1.5 py-0.2 rounded-full text-[10px] ml-0.5">${myCount}</b>
+            <b class="bg-brand text-white px-1.5 py-0.5 rounded-full text-xs ml-0.5">${myCount}</b>
           </button>
           
           <button type="button" class="btn-user-profile-trigger flex items-center gap-1.5 bg-[#0c233f] hover:bg-[#102d50] border border-[#1b3d6a] hover:border-brand/50 rounded-xl py-1 px-2 text-xs transition shadow-sm" title="Profile: ${FH.esc(user.email)}">
@@ -470,9 +470,9 @@
             <span class="hidden sm:inline font-medium text-slate-200 max-w-[120px] truncate">${FH.esc(user.name || user.email)}</span>
           </button>
 
-          <button type="button" class="btn-logout-trigger flex items-center gap-1.5 bg-rose-950/60 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 hover:border-rose-600 text-xs font-bold px-2.5 py-1.5 rounded-xl transition shadow-sm active:scale-95" title="${isBn ? 'অ্যাকাউন্ট থেকে লগআউট করুন' : 'Log out of your account'}">
+          <button type="button" class="btn-logout-trigger flex items-center gap-1.5 bg-rose-950/60 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 hover:border-rose-600 text-xs font-bold px-3 h-11 md:h-auto md:py-1.5 rounded-xl transition shadow-sm active:scale-95" title="${isBn ? 'অ্যাকাউন্ট থেকে লগআউট করুন' : 'Log out of your account'}" aria-label="${isBn ? 'লগআউট' : 'Log out'}">
             <i class="fa-solid fa-arrow-right-from-bracket"></i>
-            <span class="inline">${isBn ? 'লগআউট' : 'Log Out'}</span>
+            <span class="hidden md:inline">${isBn ? 'লগআউট' : 'Log Out'}</span>
           </button>
         </div>`;
 

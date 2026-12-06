@@ -22,12 +22,12 @@
               <div class="font-semibold text-xs md:text-sm text-white flex items-center gap-1.5">
                 <span>Delivery Facility</span>
               </div>
-              <div class="text-[11px] ${hasDelivery ? 'text-sky-400 font-medium' : 'text-slate-400'}">
+              <div class="text-xs ${hasDelivery ? 'text-sky-400 font-medium' : 'text-slate-400'}">
                 ${label}
               </div>
             </div>
           </div>
-          <span class="text-[10px] md:text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${hasDelivery ? 'bg-sky-950/80 text-sky-300 border border-sky-500/40' : 'bg-[#07192f] text-slate-400 border border-[#1b3d6a]'}">
+          <span class="text-xs md:text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${hasDelivery ? 'bg-sky-950/80 text-sky-300 border border-sky-500/40' : 'bg-[#07192f] text-slate-400 border border-[#1b3d6a]'}">
             ${hasDelivery ? 'Available' : 'No Delivery'}
           </span>
         </div>

@@ -2,31 +2,21 @@
    খাlLaas — 24-Hour Free Ad Wall & Bento Grid Styles
    ========================================================== */
 
-/* Bento Grid Layout & Responsive Rules */
+/* Bento Grid Layout & Responsive Rules
+   Mobile: 2 columns (1x1 / 1x2 side by side, 2x1 / 2x2 full width) so square cards stay readable.
+   Rows grow with content (min 200px) instead of truncating headlines. */
 .ad-bento-grid {
   display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  grid-auto-rows: 175px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(200px, auto);
   grid-auto-flow: dense;
-  gap: 1rem;
+  gap: 0.75rem;
 }
-
-@media (min-width: 640px) {
-  .ad-bento-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (min-width: 768px) {
-  .ad-bento-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  .ad-bento-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
 }
-
 @media (min-width: 1024px) {
-  .ad-bento-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
+  .ad-bento-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 /* Block Sizes Spanning */
@@ -35,52 +25,51 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 0.375rem;
   border-radius: 1rem;
-  padding: 1rem;
+  padding: 0.875rem;
   overflow: hidden;
+  min-width: 0;
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, border-color 0.2s ease;
   border-width: 1.5px;
 }
+.ad-card-link { cursor: pointer; }
+.ad-card-link:hover { transform: translateY(-2px); }
+.ad-card-link:active { transform: scale(0.99); }
+.ad-card-link:focus-visible,
+.ad-card .preset-btn:focus-visible,
+.ad-code-badge:focus-visible,
+.ad-filter-btn:focus-visible,
+.ad-chip:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 2px;
+}
+.ad-card-static { height: 100%; }
+.ad-preview-wrapper > .ad-card { height: 100%; }
 
-.ad-card:hover {
-  transform: translateY(-2px);
-}
+.ad-size-2x2 { grid-column: span 2; grid-row: span 2; }
+.ad-size-2x1 { grid-column: span 2; grid-row: span 1; }
+.ad-size-1x2 { grid-column: span 1; grid-row: span 2; }
+.ad-size-1x1 { grid-column: span 1; grid-row: span 1; }
+.ad-card-static { grid-column: auto; grid-row: auto; }
 
-/* Block 2x2: Hero Mega */
-.ad-size-2x2 {
-  grid-column: span 1;
-  grid-row: span 2;
+.ad-map-btn { display: inline-flex; align-items: center; gap: 0.375rem; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.ad-timer-sm { padding: 0.125rem 0.375rem; font-size: 0.6875rem; }
+.ad-sample-flag {
+  display: inline-block; margin-left: 0.375rem; padding: 0 0.375rem; border-radius: 0.25rem;
+  font-size: 0.625rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+  background: rgba(255,255,255,.9); color: #111827; vertical-align: middle;
 }
-@media (min-width: 640px) {
-  .ad-size-2x2 {
-    grid-column: span 2;
-    grid-row: span 2;
-  }
-}
+.ad-noscroll { scrollbar-width: none; }
+.ad-noscroll::-webkit-scrollbar { display: none; }
 
-/* Block 2x1: Wide Banner */
-.ad-size-2x1 {
-  grid-column: span 1;
-  grid-row: span 1;
+/* Touch targets: 44px on coarse pointers */
+@media (pointer: coarse) {
+  .ad-map-btn, .ad-code-badge { min-height: 44px; }
+  .ad-filter-btn { min-height: 44px; }
 }
-@media (min-width: 640px) {
-  .ad-size-2x1 {
-    grid-column: span 2;
-    grid-row: span 1;
-  }
-}
-
-/* Block 1x2: Tall Poster */
-.ad-size-1x2 {
-  grid-column: span 1;
-  grid-row: span 2;
-}
-
-/* Block 1x1: Square Card */
-.ad-size-1x1 {
-  grid-column: span 1;
-  grid-row: span 1;
-}
+#adwall-auth-header .btn-my-spots-trigger { display: none; }
+@media (min-width: 768px) { #adwall-auth-header .btn-my-spots-trigger { display: flex; } }
 
 /* ==========================================================
    6 Readymade Banner Presets
@@ -263,7 +252,7 @@
   gap: 0.375rem;
   padding: 0.25rem 0.625rem;
   border-radius: 9999px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-weight: 700;
   background: rgba(0, 0, 0, 0.55);
@@ -276,10 +265,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.2rem 0.5rem;
+  padding: 0.3rem 0.5rem;
   border-radius: 0.375rem;
+  color: inherit;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   background: rgba(0, 0, 0, 0.4);
   border: 1px dashed rgba(255, 255, 255, 0.3);
@@ -289,6 +279,20 @@
 .ad-code-badge:hover {
   background: rgba(255, 255, 255, 0.15);
   border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* Keyboard focus for the form's radio "cards" (inputs are sr-only) */
+#modal input.peer:focus-visible + div { outline: 3px solid #fbbf24; outline-offset: 2px; }
+#modal .ad-chip:focus-visible, #modal button:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+
+/* Mobile: preview opens as a sheet above the footer so it can be checked while editing */
+@media (max-width: 1023px) {
+  .ad-preview-sheet {
+    position: fixed; left: 0.75rem; right: 0.75rem; bottom: 4.75rem; z-index: 2300;
+    max-height: 62vh;
+    max-height: 62dvh; overflow-y: auto; box-shadow: 0 -8px 40px rgba(0,0,0,.55);
+    border-color: #f04e37 !important;
+  }
 }
 
 /* Live Preview Mockup Container */
@@ -425,16 +429,6 @@ input:checked + .admin-toggle-slider:before {
   color: var(--brand) !important;
 }
 
-[data-theme="light"] #btn-demo-fast-forward {
-  background-color: #fffbeb !important;
-  border-color: #fde68a !important;
-  color: #b45309 !important;
-}
-[data-theme="light"] #btn-demo-fast-forward:hover {
-  background-color: #fef3c7 !important;
-  border-color: #f59e0b !important;
-}
-
 /* 2. Top Summary Bar (Occupancy vs Queue) */
 [data-theme="light"] #adWallSummaryBar {
   background-color: #ffffff !important;
@@ -460,8 +454,9 @@ input:checked + .admin-toggle-slider:before {
   color: var(--text-sub) !important;
 }
 
-[data-theme="light"] #adWallSummaryBar .text-slate-500 {
-  color: #94a3b8 !important;
+[data-theme="light"] #adWallSummaryBar .text-slate-500,
+[data-theme="light"] #adminView .text-slate-500 {
+  color: #475569 !important; /* >= 7:1 on white */
 }
 
 /* 3. Category Filter Tabs Row */
@@ -866,43 +861,48 @@ input:checked + .admin-toggle-slider:before {
 }
 
 /* 6. Post Ad Modal in Light Mode */
-[data-theme="light"] #modal > div {
+[data-theme="light"] #modal .ad-modal-panel,
+[data-theme="light"] .ad-confirm-panel {
   background-color: #ffffff !important;
   border-color: var(--border-main) !important;
 }
-[data-theme="light"] #modal .bg-\[\#07192f\] {
+[data-theme="light"] .ad-confirm-panel .text-white { color: var(--text-main) !important; }
+[data-theme="light"] .ad-confirm-panel .text-slate-300,
+[data-theme="light"] .ad-confirm-panel .text-slate-200 { color: var(--text-sub) !important; }
+[data-theme="light"] .ad-confirm-panel button[data-no] { background: #f8f6f2 !important; border-color: var(--border-main) !important; }
+[data-theme="light"] #modal .ad-modal-panel .bg-\[\#07192f\] {
   background-color: #f8f6f2 !important;
   border-color: var(--border-main) !important;
   color: var(--text-main) !important;
 }
-[data-theme="light"] #modal .bg-\[\#0c233f\] {
+[data-theme="light"] #modal .ad-modal-panel .bg-\[\#0c233f\] {
   background-color: #ffffff !important;
   border-color: var(--border-main) !important;
 }
-[data-theme="light"] #modal .border-\[\#14355f\] {
+[data-theme="light"] #modal .ad-modal-panel .border-\[\#14355f\] {
   border-color: var(--border-main) !important;
 }
-[data-theme="light"] #modal .border-\[\#1b3d6a\] {
+[data-theme="light"] #modal .ad-modal-panel .border-\[\#1b3d6a\] {
   border-color: var(--border-strong) !important;
 }
-[data-theme="light"] #modal input:not([type="radio"]),
-[data-theme="light"] #modal select,
-[data-theme="light"] #modal textarea {
+[data-theme="light"] #modal .ad-modal-panel input:not([type="radio"]),
+[data-theme="light"] #modal .ad-modal-panel select,
+[data-theme="light"] #modal .ad-modal-panel textarea {
   background-color: #ffffff !important;
   border-color: var(--border-strong) !important;
   color: #0f172a !important;
 }
-[data-theme="light"] #modal .text-white {
+[data-theme="light"] #modal .ad-modal-panel .text-white {
   color: var(--text-main) !important;
 }
-[data-theme="light"] #modal .text-slate-200,
-[data-theme="light"] #modal .text-slate-300 {
+[data-theme="light"] #modal .ad-modal-panel .text-slate-200,
+[data-theme="light"] #modal .ad-modal-panel .text-slate-300 {
   color: var(--text-sub) !important;
 }
-[data-theme="light"] #modal .text-slate-400 {
+[data-theme="light"] #modal .ad-modal-panel .text-slate-400 {
   color: var(--text-muted) !important;
 }
-[data-theme="light"] #modal label .peer:checked + div {
+[data-theme="light"] #modal .ad-modal-panel label .peer:checked + div {
   background-color: #fff6f2 !important;
   border-color: var(--brand) !important;
 }
@@ -917,3 +917,8 @@ input:checked + .admin-toggle-slider:before {
 [data-theme="light"] .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: var(--brand) !important;
 }
+
+/* Light mode: slate-400 helper text and chips stay readable on white */
+[data-theme="light"] #modal .ad-modal-panel .text-slate-400 { color: #475569 !important; }
+[data-theme="light"] #modal .ad-modal-panel .text-emerald-400 { color: #047857 !important; }
+[data-theme="light"] #modal .ad-modal-panel .text-amber-400 { color: #b45309 !important; }
