@@ -445,7 +445,6 @@ def cart_json(cart: Cart, user: User | None = None, confirmations: list[str] | N
         "phone": cart.phone, "price": cart.price, "photos": cart.photos, "status": cart.status,
         "rating": cart.rating, "review_count": cart.review_count, "hygiene_rating": cart.hygiene_rating,
         "delivery": cart.delivery, "has_booking": cart.has_booking,
-        "creator_email": cart.creator_email,
         "confirmations": confirmations if confirmations is not None else [],
         "has_vendor": bool(cart.vendor_user_id), "is_mine": bool(user and cart.vendor_user_id == user.email_hash),
         "created_at": cart.created_at.isoformat() if cart.created_at else None,
@@ -846,6 +845,7 @@ def list_ads(user: User | None = Depends(optional_user), db: Session = Depends(g
     if not admin:
         for item in public_rows:
             item.pop("creatorEmail", None)
+            item.pop("creatorName", None)
     return {"ads": public_rows, "creators": creators, "queueCounts": queue_counts, "autoApprove": get_auto_approve(db), "isAdmin": admin}
 
 
