@@ -9,7 +9,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import jwt
 from dotenv import load_dotenv
@@ -269,7 +269,7 @@ class AdPayload(BaseModel):
     spot_area: str = Field(default="Dhaka", max_length=180)
     block_size: str = Field(default="1x1", max_length=10)
     category: str = Field(default="Discount / % Off", max_length=80)
-    preset: str = Field(default="fire", max_length=40)
+    preset: Literal["fire", "gold", "neon", "emerald", "crimson", "deshi"] = "fire"
     headline: str = Field(min_length=1, max_length=200)
     subtext: str = Field(default="", max_length=500)
     highlight_tag: str = Field(default="", max_length=60)

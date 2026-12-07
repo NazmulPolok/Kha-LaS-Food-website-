@@ -364,7 +364,9 @@
   function renderAdCard(ad, opts = {}) {
     const preview = !!opts.preview;
     const a = preview ? Object.assign({}, ad, { _preview: true }) : ad;
-    const cls = `preset-${a.preset || 'fire'} ad-size-${a.blockSize}`;
+    // The preset comes from stored data: only known styles may reach the class attribute.
+    const preset = PRESETS.some(p => p.id === a.preset) ? a.preset : 'fire';
+    const cls = `preset-${preset} ad-size-${esc(a.blockSize)}`;
     const dividers = 'pt-2 border-t border-white/10';
     let body;
 
