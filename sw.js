@@ -6,8 +6,8 @@
    (live data must not be cached as if it were static).
    ============================================================ */
 // Bump CACHE_VERSION on each release. ASSET_V must match the ?v= used in index.html.
-const CACHE_VERSION = 'v26';
-const ASSET_V = '77';
+const CACHE_VERSION = 'v27';
+const ASSET_V = '78';
 const SHELL_CACHE = 'khalas-shell-' + CACHE_VERSION;
 const RUNTIME_CACHE = 'khalas-runtime-' + CACHE_VERSION;
 

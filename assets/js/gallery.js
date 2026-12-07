@@ -24,7 +24,7 @@
 
             <!-- Main Featured Image -->
             <div class="relative w-full h-52 sm:h-56 rounded-2xl overflow-hidden bg-[#07192f] border border-[#1b3d6a] group cursor-pointer shadow-md">
-              <img id="gallery-main-img" src="${photos[activeIndex]}" alt="${FH.esc(s.name)}" class="w-full h-full object-cover transition duration-300 group-hover:scale-105" onerror="this.src='${DEFAULT_FALLBACK}'">
+              <img id="gallery-main-img" src="${FH.esc(photos[activeIndex])}" alt="${FH.esc(s.name)}" class="w-full h-full object-cover transition duration-300 group-hover:scale-105" onerror="this.src='${DEFAULT_FALLBACK}'">
               
               <!-- Dark gradient overlay at bottom -->
               <div class="absolute inset-0 bg-gradient-to-t from-[#07192f]/80 via-transparent to-black/30 pointer-events-none"></div>
@@ -61,7 +61,7 @@
             <div class="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5">
               ${photos.map((p, idx) => `
                 <button type="button" data-idx="${idx}" class="gallery-thumb relative w-16 h-14 rounded-xl overflow-hidden shrink-0 border-2 transition ${idx === activeIndex ? 'border-brand ring-2 ring-brand/40 scale-105 shadow-md shadow-brand/20' : 'border-[#1b3d6a] opacity-70 hover:opacity-100'}">
-                  <img src="${p}" alt="Thumbnail ${idx + 1}" class="w-full h-full object-cover" onerror="this.src='${DEFAULT_FALLBACK}'">
+                  <img src="${FH.esc(p)}" alt="Thumbnail ${idx + 1}" class="w-full h-full object-cover" onerror="this.src='${DEFAULT_FALLBACK}'">
                 </button>
               `).join('')}
             </div>
@@ -134,7 +134,7 @@
 
             <!-- Main Large Image Container -->
             <div class="relative flex-1 w-full max-w-4xl flex items-center justify-center my-3 overflow-hidden select-none">
-              <img src="${photos[curr]}" alt="${FH.esc(spotName)}" class="max-h-[75dvh] max-w-full rounded-xl object-contain shadow-2xl transition duration-200">
+              <img src="${FH.esc(photos[curr])}" alt="${FH.esc(spotName)}" class="max-h-[75dvh] max-w-full rounded-xl object-contain shadow-2xl transition duration-200">
               
               ${photos.length > 1 ? `
                 <button id="lb-prev" type="button" class="absolute left-2 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg backdrop-blur-md transition">
@@ -150,7 +150,7 @@
             <div class="w-full max-w-2xl flex items-center justify-center gap-2 overflow-x-auto py-2">
               ${photos.map((p, i) => `
                 <button type="button" data-lb-idx="${i}" class="w-14 h-12 rounded-lg overflow-hidden border-2 transition ${i === curr ? 'border-brand scale-110' : 'border-white/30 opacity-60 hover:opacity-100'}">
-                  <img src="${p}" class="w-full h-full object-cover">
+                  <img src="${FH.esc(p)}" class="w-full h-full object-cover">
                 </button>
               `).join('')}
             </div>

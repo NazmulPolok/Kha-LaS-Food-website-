@@ -56,10 +56,10 @@
       const dist = FH.geo && FH.geo.distances ? FH.geo.distances[s.id] : null;
       const isOpen = s.status !== 'closed';
 
-      return `<li><button type="button" data-id="${s.id}" class="w-full text-left p-2.5 rounded-xl border flex gap-3 items-center transition ${s.id === sel ? 'bg-[#102d50] border-brand shadow-lg shadow-brand/20 ring-1 ring-brand' : 'bg-[#0c233f] border-[#16365f] hover:bg-[#102d50] hover:border-brand/40'}">
+      return `<li><button type="button" data-id="${FH.esc(s.id)}" class="w-full text-left p-2.5 rounded-xl border flex gap-3 items-center transition ${s.id === sel ? 'bg-[#102d50] border-brand shadow-lg shadow-brand/20 ring-1 ring-brand' : 'bg-[#0c233f] border-[#16365f] hover:bg-[#102d50] hover:border-brand/40'}">
         <!-- Thumbnail with photo count badge -->
         <div class="relative w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-[#07192f] border border-[#1b3d6a]">
-          <img src="${thumb}" alt="${FH.esc(s.name)}" class="w-full h-full object-cover" onerror="this.src='${FH.gallery && FH.gallery.fallback}'">
+          <img src="${FH.esc(thumb)}" alt="${FH.esc(s.name)}" class="w-full h-full object-cover" onerror="this.src='${FH.gallery && FH.gallery.fallback}'">
           <span class="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-xs px-1 rounded flex items-center gap-0.5 font-mono">
             <i class="fa-solid fa-camera text-[8px] text-brand"></i> ${FH.num(photos.length || 1)}
           </span>
@@ -67,7 +67,7 @@
 
         <div class="flex-1 min-w-0">
           <div class="font-semibold text-sm truncate text-white">${FH.esc(s.name)}</div>
-          <div class="text-xs text-slate-400 truncate mt-0.5">${FH.esc(FH.t(s.type, s.type))}, ${s.food.map(f => FH.esc(FH.t(f, f))).join(', ')}, ${s.price}</div>
+          <div class="text-xs text-slate-400 truncate mt-0.5">${FH.esc(FH.t(s.type, s.type))}, ${s.food.map(f => FH.esc(FH.t(f, f))).join(', ')}, ${FH.esc(s.price)}</div>
           <div class="flex flex-wrap items-center gap-1.5 mt-1">
             ${isVer
               ? `<span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300 bg-emerald-950/70 border border-emerald-500/40 px-1.5 py-0.5 rounded-full" title="${FH.t('spot_confirmed')}"><i class="fa-solid fa-location-dot text-emerald-400"></i> ${FH.t('spot_confirmed', 'Spot Confirmed')} (${FH.num(confs)})</span>`
@@ -97,7 +97,7 @@
 
         <div class="shrink-0 flex flex-col items-end gap-1.5">
           ${FH.badge(s.rating)}
-          <span data-dir-id="${s.id}" class="w-6 h-6 rounded-md bg-[#07192f] hover:bg-brand text-slate-400 hover:text-white border border-[#1b3d6a] flex items-center justify-center transition cursor-pointer" title="${FH.t('view_directions', 'গাড়ি ও হাঁটার দিকনির্দেশ')}">
+          <span data-dir-id="${FH.esc(s.id)}" class="w-6 h-6 rounded-md bg-[#07192f] hover:bg-brand text-slate-400 hover:text-white border border-[#1b3d6a] flex items-center justify-center transition cursor-pointer" title="${FH.t('view_directions', 'গাড়ি ও হাঁটার দিকনির্দেশ')}">
             <i class="fa-solid fa-diamond-turn-right text-xs"></i>
           </span>
         </div>
@@ -346,7 +346,7 @@
               </button>
             ` : ''}
           </div>
-          <p class="text-xs text-slate-400">${FH.esc(FH.t(s.type, s.type))}, ${(s.food || []).map(f => FH.esc(FH.t(f, f))).join(', ')}, ${s.price}</p>
+          <p class="text-xs text-slate-400">${FH.esc(FH.t(s.type, s.type))}, ${(s.food || []).map(f => FH.esc(FH.t(f, f))).join(', ')}, ${FH.esc(s.price)}</p>
         </div>
         <button id="dx" type="button" aria-label="Close details" class="text-2xl leading-none px-2 text-slate-400 hover:text-white">&times;</button>
       </div>

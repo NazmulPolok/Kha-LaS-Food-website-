@@ -9,7 +9,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import jwt
 from dotenv import load_dotenv
@@ -17,7 +17,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, R
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field, EmailStr, StringConstraints
 from pwdlib import PasswordHash
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String, UniqueConstraint, create_engine, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -229,8 +229,13 @@ class VerifyOTPPayload(BaseModel):
     name: str = Field(default="", max_length=100)
 
 
+# Listing values end up in HTML attributes, so only well-formed ones are stored.
+PhotoValue = Annotated[str, StringConstraints(pattern=
+    r'^(https?://[^\s"<>`\\]+|data:image/(png|jpeg|jpg|gif|webp|avif|bmp|heic|heif);base64,[A-Za-z0-9+/]+={0,2})$')]
+
+
 class CartPayload(BaseModel):
-    id: str = Field(min_length=1, max_length=100)
+    id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")
     name: str = Field(min_length=1, max_length=180)
     description: str = Field(default="", max_length=4000)
     type: str = Field(default="Food Cart", max_length=40)
@@ -239,8 +244,8 @@ class CartPayload(BaseModel):
     lng: float = Field(ge=-180, le=180)
     address: str = Field(default="", max_length=300)
     phone: str = Field(default="", max_length=60)
-    price: str = Field(default="৳", max_length=20)
-    photos: list[str] = Field(default_factory=list)
+    price: str = Field(default="৳", pattern=r"^৳{1,4}$")
+    photos: list[PhotoValue] = Field(default_factory=list)
     status: str = Field(default="open", max_length=20)
     rating: float = Field(default=0, ge=0, le=10)
     review_count: int = Field(default=0, ge=0)

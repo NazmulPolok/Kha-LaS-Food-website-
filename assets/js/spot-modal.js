@@ -513,7 +513,7 @@
 
         grid.innerHTML = spotPhotos.map((url, i) => `
           <div class="relative w-full h-16 rounded-lg overflow-hidden border border-gray-300 group shadow-sm bg-gray-100">
-            <img src="${url}" class="w-full h-full object-cover">
+            <img src="${FH.esc(url)}" class="w-full h-full object-cover">
             <button type="button" data-del-photo="${i}" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-red-600 text-white text-xs flex items-center justify-center opacity-80 hover:opacity-100 transition shadow" title="Remove photo">&times;</button>
             <span class="absolute bottom-0.5 left-0.5 bg-black/60 text-white text-xs px-1 rounded font-mono">#${i + 1}</span>
           </div>
@@ -753,11 +753,11 @@
                   <div class="p-3 rounded-xl border border-[#16365f] bg-[#0c233f] hover:border-brand/50 transition flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md">
                     <div class="flex items-center gap-3 min-w-0">
                       <div class="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-[#07192f] border border-[#1b3d6a]">
-                        <img src="${thumb}" alt="${FH.esc(s.name)}" class="w-full h-full object-cover">
+                        <img src="${FH.esc(thumb)}" alt="${FH.esc(s.name)}" class="w-full h-full object-cover">
                       </div>
                       <div class="min-w-0">
                         <h4 class="font-bold text-sm text-white truncate">${FH.esc(s.name)}</h4>
-                        <p class="text-xs text-slate-400 truncate">${FH.esc(s.type)} • ${s.food.map(FH.esc).join(', ')} • ${s.price}</p>
+                        <p class="text-xs text-slate-400 truncate">${FH.esc(s.type)} • ${s.food.map(FH.esc).join(', ')} • ${FH.esc(s.price)}</p>
                         
                         <div class="flex flex-wrap items-center gap-1.5 mt-1">
                           ${isVer
@@ -778,16 +778,16 @@
 
                     <!-- Action buttons -->
                     <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                      <button type="button" data-view-id="${s.id}" class="text-xs bg-[#07192f] hover:bg-[#102d50] text-slate-200 hover:text-white px-2.5 py-1.5 rounded-lg border border-[#1b3d6a] font-medium transition" title="View on map">
+                      <button type="button" data-view-id="${FH.esc(s.id)}" class="text-xs bg-[#07192f] hover:bg-[#102d50] text-slate-200 hover:text-white px-2.5 py-1.5 rounded-lg border border-[#1b3d6a] font-medium transition" title="View on map">
                         <i class="fa-solid fa-map-location-dot"></i> View
                       </button>
-                      <button type="button" data-edit-id="${s.id}" class="text-xs bg-brand hover:bg-brand-hover text-white px-2.5 py-1.5 rounded-lg font-medium shadow-md shadow-brand/20 transition" title="Edit this spot">
+                      <button type="button" data-edit-id="${FH.esc(s.id)}" class="text-xs bg-brand hover:bg-brand-hover text-white px-2.5 py-1.5 rounded-lg font-medium shadow-md shadow-brand/20 transition" title="Edit this spot">
                         <i class="fa-solid fa-pen-to-square"></i> Edit
                       </button>
-                      <button type="button" data-qr-id="${s.id}" class="text-xs bg-[#07192f] hover:bg-[#102d50] text-slate-200 px-2 py-1.5 rounded-lg border border-[#1b3d6a] font-medium transition" title="Vendor QR code">
+                      <button type="button" data-qr-id="${FH.esc(s.id)}" class="text-xs bg-[#07192f] hover:bg-[#102d50] text-slate-200 px-2 py-1.5 rounded-lg border border-[#1b3d6a] font-medium transition" title="Vendor QR code">
                         <i class="fa-solid fa-qrcode"></i>
                       </button>
-                      <button type="button" data-del-id="${s.id}" class="text-xs bg-red-950/50 hover:bg-red-900/60 text-red-300 px-2 py-1.5 rounded-lg border border-red-500/30 font-medium transition" title="Delete spot">
+                      <button type="button" data-del-id="${FH.esc(s.id)}" class="text-xs bg-red-950/50 hover:bg-red-900/60 text-red-300 px-2 py-1.5 rounded-lg border border-red-500/30 font-medium transition" title="Delete spot">
                         <i class="fa-solid fa-trash-can"></i>
                       </button>
                     </div>
